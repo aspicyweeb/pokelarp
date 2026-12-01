@@ -39,7 +39,7 @@ def register_seen(user):
                 raw_dex = int(mon.get("dex"))
             except (TypeError, ValueError):
                 raw_dex = None
-            if raw_dex and 1 <= raw_dex <= 151:
+            if raw_dex and 1 <= raw_dex <= 251:
                 number = raw_dex
                 name = next((n for n, i in NAME_TO_DEX.items() if i == number), None)
         if not number:
@@ -64,7 +64,7 @@ def register_seen(user):
             number = int(raw)
         except (TypeError, ValueError):
             continue
-        if 1 <= number <= 151:
+        if 1 <= number <= 251:
             found.add(number)
     return found, wrote_dex_field or list(user.get("dex") or []) != before
 
@@ -89,16 +89,19 @@ class Pokedex(commands.Cog):
         except (aiohttp.ClientError, OSError):
             return None
 
-    @commands.command(name="pokedex", aliases=["dex"])
-    async def pokedex_cmd(self, ctx):
+    async def render_dex(self, ctx, start, end, title_suffix):
         user = storage.data.get("users", {}).get(str(ctx.author.id))
         caught_dex, changed = register_seen(user or {})
         if changed:
             storage.save()
-        if not caught_dex:
-            await ctx.send("You haven't caught any Pokémon yet!")
+
+        gen_caught = {n for n in caught_dex if start <= n <= end}
+        total = end - start + 1
+
+        if not gen_caught:
+            await ctx.send(f"You haven't caught any Gen {title_suffix} Pokémon yet!")
             return
-        total = 151
+
         cols = 16
         size = 40
         padding = 2
@@ -115,13 +118,14 @@ class Pokedex(commands.Cog):
                 async with semaphore:
                     return dex, await self.get_sprite(dex, session)
 
-            sprites = await asyncio.gather(*(one(i) for i in range(1, total + 1)))
+            sprites = await asyncio.gather(*(one(i) for i in range(start, end + 1)))
 
         for dex, sprite in sprites:
             if sprite is None:
                 continue
-            row = (dex - 1) // cols
-            col = (dex - 1) % cols
+            idx = dex - start
+            row = idx // cols
+            col = idx % cols
             x = padding + col * (size + padding)
             y = padding + row * (size + padding)
             image = sprite.copy()
@@ -135,16 +139,29 @@ class Pokedex(commands.Cog):
         panel.save(buf, format="PNG")
         buf.seek(0)
 
-        count = len(caught_dex)
+        count = len(gen_caught)
         percent = round((count / total) * 100, 1)
         embed = discord.Embed(
-            title=f"{ctx.author.display_name}'s Pokédex",
+            title=f"{ctx.author.display_name}'s Pokédex — Gen {title_suffix}",
             description=f"**{count}/{total}** caught ({percent}%)",
             color=0xFF69B4,
         )
         file = discord.File(buf, filename="pokedex.png")
         embed.set_image(url="attachment://pokedex.png")
         await ctx.send(embed=embed, file=file)
+
+    @commands.command(name="pokedex", aliases=["dex"])
+    async def pokedex_cmd(self, ctx, *, gen: str = None):
+        if not gen:
+            await ctx.send("Usage: `!dex gen 1` or `!dex gen 2`")
+            return
+        gen = gen.lower().replace(" ", "")
+        if gen in ("gen1", "1", "kanto"):
+            await self.render_dex(ctx, 1, 151, "1")
+        elif gen in ("gen2", "2", "johto"):
+            await self.render_dex(ctx, 152, 251, "2")
+        else:
+            await ctx.send("Usage: `!dex gen 1` or `!dex gen 2`")
 
 
 async def setup(bot):
