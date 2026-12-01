@@ -54,7 +54,9 @@ async def announce_spawn(channel, spawn):
         color=0xFFD700 if shiny else 0xFF69B4,
     )
     embed.set_image(url=spawn["sprite"])
-    embed.set_footer(text="Pokelarp • Gen 1" + (" • SHINY" if shiny else ""))
+    dex = spawn.get("dex", 1)
+    gen = "Gen 2" if dex >= 152 else "Gen 1"
+    embed.set_footer(text=f"Pokelarp • {gen}" + (" • SHINY" if shiny else ""))
     message = await channel.send(embed=embed)
     spawn["message_id"] = message.id
     storage.save()
@@ -371,135 +373,4 @@ async def starter(ctx):
             await ctx.send("You already picked a starter!")
             return
 
-        choice = STARTERS[reply.content]
-        name = choice["name"]
-        dex = choice["dex"]
-        user["pokemon"].append(new_mon(name, dex, False, starter=True))
-        remember_species_level(user, name, 1)
-        note_dex(user, dex)
-        user["has_starter"] = True
-        storage.save()
-
-        embed = discord.Embed(
-            title=f"You chose {name}!",
-            description=f"**{ctx.author.display_name}** got a level 1 **{name}** as their starter!",
-            color=0xFF69B4,
-        )
-        embed.set_image(url=get_sprite(dex))
-        await ctx.send(embed=embed)
-    finally:
-        if user.get("picking_starter"):
-            user["picking_starter"] = False
-            storage.save()
-
-
-@bot.command()
-async def spawn(ctx):
-    if not is_admin(ctx):
-        await ctx.send("Only admins can force a spawn.")
-        return
-    if str(ctx.channel.id) in storage.data.get("spawns", {}):
-        await ctx.send("There's already a Pokémon spawned in this channel!")
-        return
-    created = create_spawn(ctx.channel.id)
-    await announce_spawn(ctx.channel, created)
-
-
-@bot.command()
-async def balance(ctx):
-    user = storage.data.get("users", {}).get(str(ctx.author.id), {})
-    await ctx.send(f"You have **{user.get('coins', 0)}** coins.")
-
-
-@bot.command()
-async def give(ctx, amount: int = None, item: str = None):
-    if not is_admin(ctx):
-        await ctx.send("Admins only.")
-        return
-    if amount is None:
-        await ctx.send("Usage: `!give 500` or `!give 5 stone`")
-        return
-    if amount < 1:
-        await ctx.send("Amount has to be at least 1.")
-        return
-
-    user = storage.ensure_user(ctx.author.id)
-    if item:
-        item = item.lower()
-        user["inventory"][item] = user["inventory"].get(item, 0) + amount
-        storage.save()
-        await ctx.send(f"Gave yourself **{amount} {item}**(s).")
-    else:
-        user["coins"] += amount
-        storage.save()
-        await ctx.send(f"Gave yourself **{amount}** coins. Balance: {user['coins']}.")
-
-
-@bot.command()
-async def daily(ctx):
-    user = storage.ensure_user(ctx.author.id)
-    wait = storage.cooldown_remaining(user.get("last_daily"), 24)
-    if wait is not None:
-        await ctx.send(f"Already claimed. Try again in {storage.format_wait(wait)}.")
-        return
-    user["coins"] += 25
-    user["last_daily"] = datetime.now(timezone.utc).isoformat()
-    storage.save()
-    await ctx.send(f"+25 coins! You now have **{user['coins']}**.")
-
-
-@bot.command()
-async def evolve(ctx, *, name: str = None):
-    if not name:
-        await ctx.send("Usage: `!evolve <pokemon>`")
-        return
-    user = storage.data.get("users", {}).get(str(ctx.author.id))
-    if not user or not user.get("pokemon"):
-        await ctx.send("You don't have any Pokémon.")
-        return
-
-    target = find_owned(user, name)
-    if not target:
-        await ctx.send(f"You don't have a {name}.")
-        return
-    if storage.mon_offered(target):
-        await ctx.send("That Pokémon is offered in a trade. `!cancel` the trade first.")
-        return
-    if target["name"] not in EVO_MAP:
-        if target["name"] in STONE_EVOLUTIONS or target["name"] == "Eevee":
-            await ctx.send(f"**{target['name']}** needs an Evolution Stone. Use `!stone`.")
-        else:
-            await ctx.send(f"**{target['name']}** can't evolve.")
-        return
-
-    wait = storage.cooldown_remaining(user.get("last_evolve"), 24)
-    if wait is not None:
-        await ctx.send(f"Already used evolve. Try again in {storage.format_wait(wait)}.")
-        return
-
-    old = apply_evolution(user, target, EVO_MAP[target["name"]])
-    user["last_evolve"] = datetime.now(timezone.utc).isoformat()
-    storage.save()
-    await ctx.send(f"**{old}** evolved into **{target['name']}**!")
-
-
-@bot.command()
-async def checkdaily(ctx, member: discord.Member = None):
-    if not is_admin(ctx):
-        await ctx.send("Admins only.")
-        return
-    target = member or ctx.author
-    user = storage.data.get("users", {}).get(str(target.id), {})
-    await ctx.send(
-        f"**{target.display_name}**\n"
-        f"Last daily: `{user.get('last_daily', 'never')}`\n"
-        f"Last evolve: `{user.get('last_evolve', 'never')}`\n"
-        f"Coins: {user.get('coins', 0)}"
-    )
-
-
-if __name__ == "__main__":
-    if not TOKEN:
-        raise SystemExit("DISCORD_TOKEN is not set.")
-    storage.load()
-    bot.run(TOKEN)
+        choice =
