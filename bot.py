@@ -29,7 +29,6 @@ from cogs import (
     remember_species_level,
     get_grinder,
     set_grinder,
-    BASE_STATS,
 )
 
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -47,11 +46,9 @@ def is_admin(ctx):
 
 
 def get_sprite(name, shiny=False):
-    # Placeholder — replace with your real sprite URL logic if you have one
     base = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon"
     if shiny:
         base += "/shiny"
-    # Very rough dex lookup; improve if needed
     dex = storage.NAME_TO_DEX.get(name, 1)
     return f"{base}/{dex}.png"
 
@@ -61,7 +58,6 @@ def get_weighted_pokemon():
     names = []
     for name in storage.POKEMON:
         weight = storage.RARITY.get(name, storage.RARITY["default"])
-        # Slight Gen 1 boost
         if storage.NAME_TO_DEX.get(name, 999) <= 151:
             weight = int(weight * 1.15)
         weights.append(weight)
@@ -137,7 +133,6 @@ async def on_ready():
 async def on_message(message):
     if message.author.bot or not message.guild:
         return
-    # Grind XP (any non-command message, 5s cooldown)
     if not message.content.startswith("!"):
         user = storage.ensure_user(message.author.id)
         grinder = get_grinder(user)
@@ -146,14 +141,11 @@ async def on_message(message):
             now = time.time()
             if not last or now - last >= 5:
                 xp = random.randint(2, 5)
-                # Simple level system (you can expand later)
                 grinder["xp"] = grinder.get("xp", 0) + xp
                 user["last_grind"] = now
-                # Level up every 100 XP for now
                 if grinder["xp"] >= grinder.get("level", 1) * 100:
                     grinder["level"] = grinder.get("level", 1) + 1
                     grinder["xp"] = 0
-                    # Silent except evolve at 25
                     if grinder["level"] >= 25 and grinder["name"] in EVO_MAP:
                         new_name = EVO_MAP[grinder["name"]]
                         old = apply_evolution(user, grinder, new_name)
@@ -185,7 +177,6 @@ async def catch(ctx):
     user = storage.ensure_user(ctx.author.id)
     shiny = apply_shiny_charm(user, spawn.get("shiny", False))
     mon, coins = grant_catch(user, spawn["name"], spawn["dex"], shiny)
-    # Bonus XP to grinder
     grinder = get_grinder(user)
     if grinder and grinder["id"] != mon["id"]:
         grinder["xp"] = grinder.get("xp", 0) + 15
@@ -256,7 +247,7 @@ async def bag(ctx, member: discord.Member = None):
         await ctx.send(f"**{target.display_name}** has no Pokémon.")
         return
     lines = []
-    for mon in mons[:30]:  # limit so it doesn't explode
+    for mon in mons[:30]:
         shiny = "✨ " if mon.get("shiny") else ""
         nick = f" ({mon['nickname']})" if mon.get("nickname") else ""
         lines.append(f"{shiny}**{mon['name']}**{nick} Lv.{mon.get('level', 1)}")
@@ -310,23 +301,6 @@ async def evolve(ctx, *, name: str):
     user["last_evolve"] = datetime.now(timezone.utc).isoformat()
     storage.save()
     await ctx.send(f"**{old}** evolved into **{target['name']}**!")
-
-
-@bot.command()
-async def checkstats(ctx):
-    if not is_admin(ctx):
-        await ctx.send("Admins only.")
-        return
-    total = 0
-    with_stats = 0
-    for user in storage.data.get("users", {}).values():
-        for mon in user.get("pokemon", []):
-            if not isinstance(mon, dict):
-                continue
-            total += 1
-            if isinstance(mon.get("stats"), dict) and mon["stats"].get("hp"):
-                with_stats += 1
-    await ctx.send(f"**Stats check:** {with_stats}/{total} Pokémon have base stats.")
 
 
 if __name__ == "__main__":
