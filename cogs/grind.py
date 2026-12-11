@@ -33,6 +33,18 @@ class Grind(commands.Cog):
         storage.save()
         await ctx.send(f"Now grinding **{mon['name']}**.")
 
+    @commands.command()
+    async def level(self, ctx):
+        user = storage.ensure_user(ctx.author.id)
+        mon = storage.get_grinder(user)
+        if not mon:
+            await ctx.send("Not grinding anything. Use `!grind <pokemon>`")
+            return
+        lv = storage.mon_level(user, mon)
+        xp = mon.get("xp", 0)
+        needed = storage.xp_for_level(lv)
+        await ctx.send(f"**{mon['name']}** is level **{lv}** ({xp}/{needed} XP).")
+
 
 async def setup(bot):
     await bot.add_cog(Grind(bot))
