@@ -622,6 +622,82 @@ async def legendarystart(ctx):
     )
 
 
+@bot.command()
+async def spawn(ctx):
+    if not is_admin(ctx):
+        await ctx.send("Only admins can force a spawn.")
+        return
+    key = str(ctx.channel.id)
+    current = storage.data.get("spawns", {}).get(key)
+    if current and not current.get("caught"):
+        await ctx.send("There's already a Pokémon in this channel.")
+        return
+    name, dex = roll_spawn()
+    now = datetime.now(timezone.utc)
+    shiny = random.random() < SHINY_CHANCE
+    made = {
+        "name": name,
+        "dex": dex,
+        "shiny": shiny,
+        "sprite": storage.get_sprite(dex, shiny),
+        "caught": False,
+        "spawned_at": now.isoformat(),
+    }
+    rates = storage.spawn_channel_map().get(ctx.channel.id)
+    if rates:
+        lo = max(1, int(rates["min"]))
+        hi = max(lo, int(rates["max"]))
+        storage.schedule_next_spawn(ctx.channel.id, now + timedelta(minutes=random.randint(lo, hi)))
+    storage.data.setdefault("spawns", {})[key] = made
+    try:
+        await announce_spawn(ctx.channel, made)
+    except discord.HTTPException:
+        storage.data.get("spawns", {}).pop(key, None)
+        storage.save()
+        await ctx.send("Couldn't post the spawn.")
+
+
+@bot.command()
+async def balance(ctx):
+    user = storage.ensure_user(ctx.author.id)
+    await ctx.send(f"You have **{user.get('coins', 0)}** coins.")
+
+
+@bot.command()
+async def give(ctx, amount: int = None, item: str = None):
+    if not is_admin(ctx):
+        await ctx.send("Admins only.")
+        return
+    if amount is None or amount < 1:
+        await ctx.send("Usage: `!give 500` or `!give 5 stone`")
+        return
+    user = storage.ensure_user(ctx.author.id)
+    if item:
+        item = item.lower()
+        user.setdefault("inventory", {})[item] = user["inventory"].get(item, 0) + amount
+        storage.save()
+        await ctx.send(f"Gave yourself **{amount} {item}**.")
+    else:
+        user["coins"] = user.get("coins", 0) + amount
+        storage.save()
+        await ctx.send(f"Gave yourself **{amount}** coins. Balance: **{user['coins']}**.")
+
+
+@bot.command()
+async def checkdaily(ctx, member: discord.Member = None):
+    if not is_admin(ctx):
+        await ctx.send("Admins only.")
+        return
+    target = member or ctx.author
+    user = storage.data.get("users", {}).get(str(target.id), {})
+    await ctx.send(
+        f"**{target.display_name}**\n"
+        f"Last daily: `{user.get('last_daily', 'never')}`\n"
+        f"Last evolve: `{user.get('last_evolve', 'never')}`\n"
+        f"Coins: {user.get('coins', 0)}"
+    )
+
+
 if __name__ == "__main__":
     if not TOKEN:
         raise SystemExit("DISCORD_TOKEN is not set.")
