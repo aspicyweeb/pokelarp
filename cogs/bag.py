@@ -185,6 +185,39 @@ class Bag(commands.Cog):
             embed.set_image(url=get_sprite(found["dex"], shiny))
         await ctx.send(embed=embed)
 
+    @commands.command()
+    async def nickname(self, ctx, *, args: str = None):
+        if not args:
+            await ctx.send("Usage: `!nickname <pokemon> <name>` or `!nickname <pokemon> clear`")
+            return
+        user = storage.ensure_user(ctx.author.id)
+        parts = args.split()
+        mon = None
+        nick_parts = None
+        for size in range(len(parts) - 1, 0, -1):
+            mon = find_owned(user, " ".join(parts[:size]))
+            if mon:
+                nick_parts = parts[size:]
+                break
+        if not mon or not nick_parts:
+            await ctx.send("Usage: `!nickname <pokemon> <name>` or `!nickname <pokemon> clear`")
+            return
+        if storage.mon_offered(mon):
+            await ctx.send("That Pokémon is offered in a trade. `!cancel` the trade first.")
+            return
+        nick = " ".join(nick_parts)
+        if nick.lower() == "clear":
+            mon["nickname"] = None
+            storage.save()
+            await ctx.send(f"Cleared the nickname on **{mon['name']}**.")
+            return
+        if len(nick) > 32:
+            await ctx.send("Nicknames can be 32 characters max.")
+            return
+        mon["nickname"] = nick
+        storage.save()
+        await ctx.send(f"**{mon['name']}** is now nicknamed **{nick}**.")
+
 
 async def setup(bot):
     await bot.add_cog(Bag(bot))
