@@ -88,7 +88,7 @@ class Misc(commands.Cog):
         if not missing_names:
             await ctx.send("You have every Pokémon in this gen!")
             return
-        per_page = 20
+        per_page = 5
         pages = [missing_names[i:i + per_page] for i in range(0, len(missing_names), per_page)]
         page = 0
 
