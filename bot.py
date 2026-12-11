@@ -53,19 +53,78 @@ def is_admin(ctx):
     return bool(perms and perms.administrator)
 
 
-def roll_spawn():
+def _weighted_name(names):
     weights = []
+    for name in names:
+        weight = storage.RARITY.get(name, storage.RARITY["default"])
+        if storage.NAME_TO_DEX.get(name, 999) <= 151:
+            weight = int(weight * 1.15)
+        weights.append(max(weight, 1))
+    return random.choices(names, weights=weights, k=1)[0]
+
+
+def roll_spawn():
+    names = [name for name in storage.POKEMON if name not in LEGENDARIES]
+    name = _weighted_name(names)
+    return name, storage.NAME_TO_DEX[name]
+
+
+def roll_typed_spawn(element):
+    element = element.lower()
     names = []
     for name in storage.POKEMON:
         if name in LEGENDARIES:
             continue
-        weight = storage.RARITY.get(name, storage.RARITY["default"])
-        if storage.NAME_TO_DEX.get(name, 999) <= 151:
-            weight = int(weight * 1.15)
-        weights.append(weight)
-        names.append(name)
-    name = random.choices(names, weights=weights, k=1)[0]
+        types = [t.lower() for t in storage.TYPES.get(name, [])]
+        if element in types:
+            names.append(name)
+    if not names:
+        return None, None
+    name = _weighted_name(names)
     return name, storage.NAME_TO_DEX[name]
+
+
+async def force_spawn(channel, element=None):
+    channel_id = channel.id
+    if channel_id not in storage.spawn_channel_map():
+        return "Lures only work in a spawn channel."
+    key = str(channel_id)
+    spawns = storage.data.setdefault("spawns", {})
+    current = spawns.get(key)
+    if current and not current.get("caught"):
+        return "There's already a Pokémon in this channel."
+    if element:
+        name, dex = roll_typed_spawn(element)
+        if name is None:
+            return f"No Pokémon of type **{element}**."
+    else:
+        name, dex = roll_spawn()
+    now = datetime.now(timezone.utc)
+    shiny = random.random() < SHINY_CHANCE
+    spawn = {
+        "name": name,
+        "dex": dex,
+        "shiny": shiny,
+        "sprite": storage.get_sprite(dex, shiny),
+        "caught": False,
+        "spawned_at": now.isoformat(),
+    }
+    rates = storage.spawn_channel_map()[channel_id]
+    lo = max(1, int(rates["min"]))
+    hi = max(lo, int(rates["max"]))
+    delay = random.randint(lo, hi)
+    storage.schedule_next_spawn(channel_id, now + timedelta(minutes=delay))
+    spawns[key] = spawn
+    try:
+        await announce_spawn(channel, spawn)
+    except discord.HTTPException:
+        traceback.print_exc()
+        spawns.pop(key, None)
+        return "Couldn't post the spawn. Your lure was returned."
+    return None
+
+
+bot.force_spawn = force_spawn
 
 
 async def visible_channel(channel_id):
