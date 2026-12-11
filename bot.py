@@ -5,11 +5,12 @@
 Turn on the Message Content intent in the Discord developer portal or `catch`
 and the other prefix commands never fire.
 """
+import asyncio
 import os
 import random
-import time
 import traceback
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import discord
 from discord.ext import commands, tasks
@@ -20,15 +21,14 @@ from cogs import (
     SHINY_CHANCE,
     STARTERS,
     STONE_EVOLUTIONS,
+    add_xp,
     apply_evolution,
     apply_shiny_charm,
-    find_owned,
+    canonical_species,
+    get_grinder,
     grant_catch,
     new_mon,
     note_dex,
-    remember_species_level,
-    get_grinder,
-    set_grinder,
 )
 
 TOKEN = os.getenv("DISCORD_TOKEN")
@@ -39,21 +39,10 @@ bot = commands.Bot(command_prefix="!", intents=intents, help_command=None, case_
 
 _missing_channels = set()
 _booted = False
+_LATE_HINT = timedelta(minutes=15)
 
 
-def is_admin(ctx):
-    return ctx.author.guild_permissions.administrator
-
-
-def get_sprite(name, shiny=False):
-    base = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon"
-    if shiny:
-        base += "/shiny"
-    dex = storage.NAME_TO_DEX.get(name, 1)
-    return f"{base}/{dex}.png"
-
-
-def get_weighted_pokemon():
+def roll_spawn():
     weights = []
     names = []
     for name in storage.POKEMON:
@@ -62,7 +51,18 @@ def get_weighted_pokemon():
             weight = int(weight * 1.15)
         weights.append(weight)
         names.append(name)
-    return random.choices(names, weights=weights, k=1)[0]
+    name = random.choices(names, weights=weights, k=1)[0]
+    return name, storage.NAME_TO_DEX[name]
+
+
+async def visible_channel(channel_id):
+    channel = bot.get_channel(channel_id)
+    if channel is not None:
+        return channel
+    try:
+        return await bot.fetch_channel(channel_id)
+    except discord.HTTPException:
+        return None
 
 
 async def announce_spawn(channel, spawn):
@@ -77,45 +77,97 @@ async def announce_spawn(channel, spawn):
     embed.set_image(url=spawn["sprite"])
     dex = spawn.get("dex", 1)
     gen = "Gen 2" if dex >= 152 else "Gen 1"
-    embed.set_footer(text=f"Pokelarp • {gen}" + (" • SHINY" if shiny else ""))
+    footer = f"Pokelarp • {gen}"
+    if shiny:
+        footer += " • SHINY"
+    embed.set_footer(text=footer)
     message = await channel.send(embed=embed)
     spawn["message_id"] = message.id
     storage.record_spawn(name)
     storage.save()
 
 
+async def load_cogs():
+    cog_dir = Path(__file__).resolve().parent / "cogs"
+    for filename in sorted(os.listdir(cog_dir)):
+        if not filename.endswith(".py") or filename == "__init__.py":
+            continue
+        ext = f"cogs.{filename[:-3]}"
+        if ext in bot.extensions:
+            continue
+        try:
+            await bot.load_extension(ext)
+            print(f"Loaded cog: {filename}")
+        except Exception as exc:
+            print(f"Failed to load {filename}: {exc}")
+            traceback.print_exc()
+
+
+async def tick_channel(channel_id, rates, now):
+    key = str(channel_id)
+    spawns = storage.data.setdefault("spawns", {})
+    current = spawns.get(key)
+    nxt = storage.next_spawn_at(channel_id)
+    due = nxt is None or now >= nxt
+
+    if current and not current.get("caught") and not due:
+        return
+
+    channel = None
+    if current and not current.get("caught") and due:
+        channel = await visible_channel(channel_id)
+        spawns.pop(key, None)
+        storage.save()
+        if channel is not None:
+            try:
+                await channel.send(f"**{current['name']}** fled.")
+            except discord.HTTPException:
+                traceback.print_exc()
+    elif not due:
+        return
+    else:
+        spawns.pop(key, None)
+
+    if channel is None:
+        channel = await visible_channel(channel_id)
+    if channel is None:
+        if channel_id not in _missing_channels:
+            print(f"Missing channel {channel_id}")
+            _missing_channels.add(channel_id)
+        return
+
+    name, dex = roll_spawn()
+    shiny = random.random() < SHINY_CHANCE
+    spawn = {
+        "name": name,
+        "dex": dex,
+        "shiny": shiny,
+        "sprite": storage.get_sprite(dex, shiny),
+        "caught": False,
+        "spawned_at": now.isoformat(),
+    }
+    lo = max(1, int(rates["min"]))
+    hi = max(lo, int(rates["max"]))
+    delay = random.randint(lo, hi)
+    storage.schedule_next_spawn(channel_id, now + timedelta(minutes=delay))
+    spawns[key] = spawn
+    try:
+        await announce_spawn(channel, spawn)
+    except discord.HTTPException:
+        traceback.print_exc()
+        spawns.pop(key, None)
+        storage.schedule_next_spawn(channel_id, now + timedelta(seconds=30))
+        storage.save()
+
+
 @tasks.loop(seconds=30)
 async def spawn_loop():
-    global _booted
     if not _booted:
         return
     now = datetime.now(timezone.utc)
-    channels = storage.spawn_channel_map()
-    for channel_id, rates in channels.items():
-        next_at = storage.next_spawn_at(channel_id)
-        if next_at and now < next_at:
-            continue
-        channel = bot.get_channel(channel_id)
-        if not channel:
-            if channel_id not in _missing_channels:
-                print(f"Missing channel {channel_id}")
-                _missing_channels.add(channel_id)
-            continue
-        name = get_weighted_pokemon()
-        shiny = random.random() < SHINY_CHANCE
-        spawn = {
-            "name": name,
-            "dex": storage.NAME_TO_DEX.get(name, 1),
-            "shiny": shiny,
-            "sprite": get_sprite(name, shiny),
-            "caught": False,
-        }
-        storage.data.setdefault("spawns", {})[str(channel_id)] = spawn
-        delay = random.randint(rates["min"], rates["max"])
-        storage.schedule_next_spawn(channel_id, now + timedelta(minutes=delay))
-        storage.save()
+    for channel_id, rates in storage.spawn_channel_map().items():
         try:
-            await announce_spawn(channel, spawn)
+            await tick_channel(channel_id, rates, now)
         except Exception:
             traceback.print_exc()
 
@@ -124,68 +176,114 @@ async def spawn_loop():
 async def on_ready():
     global _booted
     print(f"Logged in as {bot.user}")
+    print(f"Saving data to {storage.DATA_PATH}")
+    await load_cogs()
+    if not _booted:
+        _booted = True
+        try:
+            synced = await bot.tree.sync()
+            print(f"Synced {len(synced)} slash commands")
+        except Exception as exc:
+            print(f"Failed to sync slash commands: {exc}")
     if not spawn_loop.is_running():
         spawn_loop.start()
-    _booted = True
 
 
 @bot.event
 async def on_message(message):
     if message.author.bot or not message.guild:
         return
+    if message.content.strip().lower() == "catch":
+        await handle_catch(message.channel, message.author)
+        return
     if not message.content.startswith("!"):
         user = storage.ensure_user(message.author.id)
         grinder = get_grinder(user)
         if grinder:
-            last = user.get("last_grind")
-            now = time.time()
-            if not last or now - last >= 5:
-                xp = random.randint(2, 5)
-                grinder["xp"] = grinder.get("xp", 0) + xp
+            now = datetime.now(timezone.utc).timestamp()
+            last = user.get("last_grind") or 0
+            try:
+                last = float(last)
+            except (TypeError, ValueError):
+                last = 0
+            if now - last >= 5:
                 user["last_grind"] = now
-                if grinder["xp"] >= grinder.get("level", 1) * 100:
-                    grinder["level"] = grinder.get("level", 1) + 1
-                    grinder["xp"] = 0
-                    if grinder["level"] >= 25 and grinder["name"] in EVO_MAP:
-                        new_name = EVO_MAP[grinder["name"]]
-                        old = apply_evolution(user, grinder, new_name)
-                        embed = discord.Embed(
-                            title=f"{old} evolved into {new_name}!",
-                            color=0xFF69B4,
-                        )
-                        embed.set_image(url=get_sprite(new_name, grinder.get("shiny")))
-                        await message.channel.send(embed=embed)
+                _leveled, evolved = add_xp(user, grinder, random.randint(2, 5))
                 storage.save()
+                if evolved:
+                    embed = discord.Embed(
+                        title=f"Evolved into {evolved}!",
+                        color=0xFF69B4,
+                    )
+                    embed.set_image(url=storage.get_sprite(grinder.get("dex", 1), grinder.get("shiny")))
+                    await message.channel.send(embed=embed)
     await bot.process_commands(message)
 
 
-@bot.command()
-async def catch(ctx):
-    channel_id = str(ctx.channel.id)
-    spawn = storage.data.get("spawns", {}).get(channel_id)
+async def handle_catch(channel, author):
+    key = str(channel.id)
+    spawns = storage.data.setdefault("spawns", {})
+    spawn = spawns.get(key)
     if not spawn or spawn.get("caught"):
-        late = storage.get_late_catch(ctx.channel.id)
+        late = storage.get_late_catch(channel.id)
         if late:
             mon, at = late
-            await ctx.send(f"Too late! **{mon['name']}** was already caught.")
-        else:
-            await ctx.send("Nothing to catch here.")
+            if datetime.now(timezone.utc) - at <= _LATE_HINT:
+                await channel.send(f"Too late! **{mon['name']}** was already caught.")
+                return
+        await channel.send("Nothing to catch here.")
         return
 
-    spawn["caught"] = True
-    storage.set_late_catch(ctx.channel.id, spawn)
-    user = storage.ensure_user(ctx.author.id)
+    user = storage.ensure_user(author.id)
+    if not user.get("has_starter", False) and user.get("catches_without_starter", 0) >= 2:
+        options = ", ".join(STARTERS)
+        await channel.send(
+            f"**{author.display_name}**, pick a starter with `!starter` before you catch more.\n"
+            f"Choices: **{options}**"
+        )
+        return
+
+    spawn = spawns.pop(key, None)
+    if not spawn:
+        await channel.send("Nothing to catch here.")
+        return
+
+    storage.set_late_catch(channel.id, spawn)
     shiny = apply_shiny_charm(user, spawn.get("shiny", False))
     mon, coins = grant_catch(user, spawn["name"], spawn["dex"], shiny)
     grinder = get_grinder(user)
-    if grinder and grinder["id"] != mon["id"]:
-        grinder["xp"] = grinder.get("xp", 0) + 15
+    if grinder and grinder.get("id") != mon["id"]:
+        add_xp(user, grinder, random.randint(15, 30))
     storage.save()
 
     shiny_txt = "✨ shiny " if mon["shiny"] else ""
-    await ctx.send(
-        f"**{ctx.author.display_name}** caught a {shiny_txt}**{mon['name']}**! (+{coins} coins)"
+    await channel.send(
+        f"**{author.display_name}** caught a {shiny_txt}**{mon['name']}**! (+{coins} coins)"
     )
+
+
+@bot.command(name="catch")
+async def catch_cmd(ctx):
+    await handle_catch(ctx.channel, ctx.author)
+
+
+@bot.event
+async def on_command_error(ctx, error):
+    if isinstance(error, commands.CommandNotFound):
+        return
+    if isinstance(error, commands.MissingPermissions):
+        await ctx.send("You don't have permission to do that.")
+        return
+    if isinstance(error, commands.MemberNotFound):
+        await ctx.send("Couldn't find that member. Mention them.")
+        return
+    if isinstance(error, commands.UserInputError):
+        await ctx.send("Couldn't read that. Check `/commands` for the usage.")
+        return
+    if isinstance(error, commands.CommandInvokeError):
+        error = error.original
+    traceback.print_exception(type(error), error, error.__traceback__)
+    await ctx.send("Something broke on that command. Try again in a second.")
 
 
 @bot.command()
@@ -202,11 +300,15 @@ async def starter(ctx):
 
     try:
         msg = await bot.wait_for("message", check=check, timeout=60)
-    except Exception:
+    except asyncio.TimeoutError:
         await ctx.send("Timed out.")
         return
 
-    choice = storage.canonical_species(msg.content)
+    if storage.ensure_user(ctx.author.id).get("has_starter"):
+        await ctx.send("You already picked a starter.")
+        return
+
+    choice = canonical_species(msg.content)
     if choice not in STARTERS:
         await ctx.send("That's not a valid starter.")
         return
@@ -220,67 +322,9 @@ async def starter(ctx):
 
 
 @bot.command()
-async def grind(ctx, *, name: str = None):
-    user = storage.ensure_user(ctx.author.id)
-    if not name:
-        grinder = get_grinder(user)
-        if grinder:
-            await ctx.send(f"Currently grinding **{grinder['name']}** (Lv. {grinder.get('level', 1)})")
-        else:
-            await ctx.send("You're not grinding anything. Use `!grind <pokemon>`")
-        return
-    mon = find_owned(user, name)
-    if not mon:
-        await ctx.send(f"You don't have a **{name}**.")
-        return
-    set_grinder(user, mon)
-    storage.save()
-    await ctx.send(f"Now grinding **{mon['name']}**.")
-
-
-@bot.command()
-async def bag(ctx, member: discord.Member = None):
-    target = member or ctx.author
-    user = storage.ensure_user(target.id)
-    mons = user.get("pokemon", [])
-    if not mons:
-        await ctx.send(f"**{target.display_name}** has no Pokémon.")
-        return
-    lines = []
-    for mon in mons[:30]:
-        shiny = "✨ " if mon.get("shiny") else ""
-        nick = f" ({mon['nickname']})" if mon.get("nickname") else ""
-        lines.append(f"{shiny}**{mon['name']}**{nick} Lv.{mon.get('level', 1)}")
-    extra = f"\n… and {len(mons) - 30} more" if len(mons) > 30 else ""
-    await ctx.send(f"**{target.display_name}**'s bag:\n" + "\n".join(lines) + extra)
-
-
-@bot.command()
-async def stats(ctx, *, name: str = None):
-    user = storage.ensure_user(ctx.author.id)
-    mon = find_owned(user, name) if name else get_grinder(user)
-    if not mon:
-        await ctx.send("Specify a Pokémon or set a grinder first.")
-        return
-    s = mon.get("stats", {})
-    embed = discord.Embed(
-        title=f"{'✨ ' if mon.get('shiny') else ''}{mon['name']} (Lv. {mon.get('level', 1)})",
-        color=0xFFD700 if mon.get("shiny") else 0xFF69B4,
-    )
-    embed.add_field(name="HP", value=s.get("hp", "?"), inline=True)
-    embed.add_field(name="Atk", value=s.get("atk", "?"), inline=True)
-    embed.add_field(name="Def", value=s.get("def", "?"), inline=True)
-    embed.add_field(name="SpA", value=s.get("spa", "?"), inline=True)
-    embed.add_field(name="SpD", value=s.get("spd", "?"), inline=True)
-    embed.add_field(name="Spe", value=s.get("spe", "?"), inline=True)
-    embed.set_thumbnail(url=get_sprite(mon["name"], mon.get("shiny")))
-    await ctx.send(embed=embed)
-
-
-@bot.command()
 async def evolve(ctx, *, name: str):
     user = storage.ensure_user(ctx.author.id)
-    target = find_owned(user, name)
+    target = storage.find_owned(user, name)
     if not target:
         await ctx.send(f"You don't have a **{name}**.")
         return
