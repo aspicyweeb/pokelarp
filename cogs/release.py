@@ -23,7 +23,7 @@ class Release(commands.Cog):
     @commands.command()
     async def release(self, ctx, *, args: str = None):
         if not args:
-            await ctx.send("Usage: `!release <pokemon>` | `!release all <pokemon>` | `!release all`")
+            await ctx.send("Usage: `!release <pokemon>` | `!release <amount> <pokemon>` | `!release all <pokemon>` | `!release all`")
             return
 
         user = storage.ensure_user(ctx.author.id)
@@ -56,6 +56,30 @@ class Release(commands.Cog):
             user["coins"] = user.get("coins", 0) + (len(matches) * 2)
             storage.save()
             await ctx.send(f"Released **{len(matches)}** **{matches[0]['name']}**. +**{len(matches) * 2}** coins.")
+            return
+
+        # amount + name  e.g. "5 pikachu" or "3 shiny pikachu"
+        parts = args.split()
+        if parts[0].isdigit():
+            amount = int(parts[0])
+            name = " ".join(parts[1:]).strip()
+            if amount < 1:
+                await ctx.send("Amount has to be at least 1.")
+                return
+            matches = [mon for mon in pokemon if mon["name"].lower() == name.lower() or (mon.get("nickname") and mon["nickname"].lower() == name.lower())]
+            if not matches:
+                await ctx.send(f"You don't have any **{name}**.")
+                return
+            if amount > len(matches):
+                await ctx.send(f"You only have **{len(matches)}** of that Pokémon.")
+                return
+            if not await self._confirm(ctx, f"Release **{amount}** **{matches[0]['name']}** for **{amount * 2}** coins? Reply `yes`."):
+                return
+            for mon in matches[:amount]:
+                pokemon.remove(mon)
+            user["coins"] = user.get("coins", 0) + (amount * 2)
+            storage.save()
+            await ctx.send(f"Released **{amount}** **{matches[0]['name']}**. +**{amount * 2}** coins.")
             return
 
         # single
