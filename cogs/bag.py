@@ -4,22 +4,8 @@ from discord.ext import commands
 import cogs as storage
 from cogs import TYPES, find_owned, get_sprite, mon_level
 
-
-def chunk_lines(lines, limit=3500):
-    if not lines:
-        return [""]
-    blocks = []
-    current = ""
-    for line in lines:
-        extra = line if not current else "\n" + line
-        if current and len(current) + len(extra) > limit:
-            blocks.append(current)
-            current = line
-        else:
-            current += extra
-    if current:
-        blocks.append(current)
-    return blocks
+LEFT_EMOJI = "<a:leftarrow:1545234692834332702>"
+RIGHT_EMOJI = "<a:rightarrow:1545234670063591505>"
 
 
 class Bag(commands.Cog):
@@ -28,17 +14,16 @@ class Bag(commands.Cog):
 
     def _group(self, user, pokemon):
         groups = {}
-        order = []
         for mon in pokemon:
             key = (mon["name"], bool(mon.get("shiny")))
             if key not in groups:
                 groups[key] = {"count": 0, "levels": [], "nick": None}
-                order.append(key)
             group = groups[key]
             group["count"] += 1
             group["levels"].append(mon_level(user, mon))
             if mon.get("nickname") and not group["nick"]:
                 group["nick"] = mon["nickname"]
+        order = sorted(groups.keys(), key=lambda k: groups[k]["count"], reverse=True)
         return groups, order
 
     def _format(self, key, group):
@@ -50,6 +35,48 @@ class Bag(commands.Cog):
         lo, hi = min(levels), max(levels)
         level = f"Lv.{lo}" if lo == hi else f"Lv.{lo}–{hi}"
         return f"{shiny}**{name}**{nick}{count} — {level}"
+
+    async def _paginate(self, ctx, title, lines, footer=None, per_page=5):
+        if not lines:
+            await ctx.send("Nothing to show.")
+            return
+        pages = [lines[i:i + per_page] for i in range(0, len(lines), per_page)]
+        page = 0
+
+        def make_embed(p):
+            desc = "\n".join(pages[p])
+            if footer and p == len(pages) - 1:
+                desc += footer
+            embed = discord.Embed(
+                title=f"{title} ({p + 1}/{len(pages)})",
+                description=desc or "None",
+                color=0xFF69B4
+            )
+            return embed
+
+        msg = await ctx.send(embed=make_embed(page))
+        if len(pages) == 1:
+            return
+        await msg.add_reaction(LEFT_EMOJI)
+        await msg.add_reaction(RIGHT_EMOJI)
+
+        def check(reaction, user):
+            return user == ctx.author and reaction.message.id == msg.id and str(reaction.emoji) in (LEFT_EMOJI, RIGHT_EMOJI)
+
+        while True:
+            try:
+                reaction, user = await self.bot.wait_for("reaction_add", timeout=90, check=check)
+            except TimeoutError:
+                break
+            if str(reaction.emoji) == RIGHT_EMOJI:
+                page = (page + 1) % len(pages)
+            else:
+                page = (page - 1) % len(pages)
+            await msg.edit(embed=make_embed(page))
+            try:
+                await msg.remove_reaction(reaction, user)
+            except discord.HTTPException:
+                pass
 
     @commands.command()
     async def bag(self, ctx, filter: str = None):
@@ -65,10 +92,11 @@ class Bag(commands.Cog):
 
         if not filter or filter.lower() in ["all", "pokemon", "pkmn"]:
             groups, order = self._group(user, pokemon)
-            lines = [self._format(name, groups[name]) for name in order]
+            lines = [self._format(key, groups[key]) for key in order]
             title = f"{ctx.author.display_name}'s Pokémon"
-            pages = chunk_lines(lines)
-            pages[-1] += footer
+            await self._paginate(ctx, title, lines, footer)
+            return
+
         elif filter.lower() in ["shiny", "shinies", "sparkle"]:
             lines = []
             for mon in pokemon:
@@ -78,7 +106,9 @@ class Bag(commands.Cog):
                 nick = f" ({mon['nickname']})" if mon.get("nickname") else ""
                 lines.append(f"✨ **{mon['name']}**{nick} — Lv.{level}")
             title = f"{ctx.author.display_name}'s Shinies"
-            pages = chunk_lines(lines) if lines else ["No shinies yet!"]
+            await self._paginate(ctx, title, lines or ["No shinies yet!"])
+            return
+
         elif filter.lower() in ["items", "shop", "inv", "inventory"]:
             inventory = user.get("inventory", {})
             title = f"{ctx.author.display_name}'s Items"
@@ -87,25 +117,24 @@ class Bag(commands.Cog):
                 body = "\n".join(lines) if lines else "No items."
             else:
                 body = "No items."
-            pages = [f"{body}\n\n**Coins:** {coins}"]
+            embed = discord.Embed(title=title, description=f"{body}\n\n**Coins:** {coins}", color=0xFF69B4)
+            await ctx.send(embed=embed)
+            return
+
         else:
             type_names = {t.lower() for types in TYPES.values() for t in types}
             if filter.lower() not in type_names:
                 await ctx.send("Usage: `!bag` | `!bag shinies` | `!bag items` | `!bag Fire`")
                 return
             target_type = filter.capitalize()
-            lines = []
             groups, order = self._group(user, pokemon)
-            for name in order:
-                if target_type in TYPES.get(name[0], []):
-                    lines.append(self._format(name, groups[name]))
+            lines = []
+            for key in order:
+                if target_type in TYPES.get(key[0], []):
+                    lines.append(self._format(key, groups[key]))
             title = f"{ctx.author.display_name}'s {target_type} Types"
-            pages = chunk_lines(lines) if lines else [f"No {target_type} types yet!"]
-
-        for index, page in enumerate(pages):
-            page_title = title if index == 0 else f"{title} ({index + 1}/{len(pages)})"
-            embed = discord.Embed(title=page_title, description=page or "None", color=0xFF69B4)
-            await ctx.send(embed=embed)
+            await self._paginate(ctx, title, lines or [f"No {target_type} types yet!"])
+            return
 
     @commands.command()
     async def info(self, ctx, *, name: str = None):
