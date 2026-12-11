@@ -39,13 +39,26 @@ bot = commands.Bot(command_prefix="!", intents=intents, help_command=None, case_
 
 _missing_channels = set()
 _booted = False
+_legendary_started = False
 _LATE_HINT = timedelta(minutes=15)
+
+LEGENDARIES = (
+    "Mew", "Mewtwo", "Articuno", "Zapdos", "Moltres",
+    "Raikou", "Entei", "Suicune", "Lugia", "Ho-Oh", "Celebi",
+)
+
+
+def is_admin(ctx):
+    perms = getattr(ctx.author, "guild_permissions", None)
+    return bool(perms and perms.administrator)
 
 
 def roll_spawn():
     weights = []
     names = []
     for name in storage.POKEMON:
+        if name in LEGENDARIES:
+            continue
         weight = storage.RARITY.get(name, storage.RARITY["default"])
         if storage.NAME_TO_DEX.get(name, 999) <= 151:
             weight = int(weight * 1.15)
@@ -68,18 +81,39 @@ async def visible_channel(channel_id):
 async def announce_spawn(channel, spawn):
     name = spawn["name"]
     shiny = spawn.get("shiny", False)
-    title = f"✨ A wild shiny {name} appeared!" if shiny else f"A wild {name} appeared!"
-    embed = discord.Embed(
-        title=title,
-        description="Type **catch** to catch it!",
-        color=0xFFD700 if shiny else 0xFF69B4,
-    )
+    legendary = spawn.get("legendary", False)
+    test = spawn.get("test", False)
+    if legendary:
+        title = f"✨ A legendary {name} appeared!"
+        if test:
+            description = (
+                "**TEST Legendary!**\n"
+                "Catching this does **not** give you the Pokémon and does **not** use a Master Ball.\n"
+                "Type **catch** to test."
+            )
+        else:
+            description = (
+                "**Legendary!**\n"
+                "Only one person can catch this.\n"
+                "You need a **Master Ball** (`!buy masterball`, 500 coins).\n"
+                "Type **catch** if you have one. It stays up until someone does."
+            )
+        color = 0xFFD700
+    else:
+        title = f"✨ A wild shiny {name} appeared!" if shiny else f"A wild {name} appeared!"
+        description = "Type **catch** to catch it!"
+        color = 0xFFD700 if shiny else 0xFF69B4
+    embed = discord.Embed(title=title, description=description, color=color)
     embed.set_image(url=spawn["sprite"])
     dex = spawn.get("dex", 1)
     gen = "Gen 2" if dex >= 152 else "Gen 1"
     footer = f"Pokelarp • {gen}"
     if shiny:
         footer += " • SHINY"
+    if legendary:
+        footer += " • LEGENDARY"
+    if test:
+        footer += " • TEST"
     embed.set_footer(text=footer)
     message = await channel.send(embed=embed)
     spawn["message_id"] = message.id
@@ -107,6 +141,8 @@ async def tick_channel(channel_id, rates, now):
     key = str(channel_id)
     spawns = storage.data.setdefault("spawns", {})
     current = spawns.get(key)
+    if current and current.get("legendary") and not current.get("test") and not current.get("caught"):
+        return
     nxt = storage.next_spawn_at(channel_id)
     due = nxt is None or now >= nxt
 
@@ -172,9 +208,75 @@ async def spawn_loop():
             traceback.print_exc()
 
 
+def create_legendary_spawn(test=False):
+    now = datetime.now(timezone.utc)
+    name = random.choice(LEGENDARIES)
+    dex = storage.NAME_TO_DEX[name]
+    return {
+        "name": name,
+        "dex": dex,
+        "shiny": False,
+        "sprite": storage.get_sprite(dex, False),
+        "caught": False,
+        "spawned_at": now.isoformat(),
+        "legendary": True,
+        "test": test,
+    }
+
+
+def next_weekly_legendary_time():
+    start = storage.data.get("legendary_start")
+    if not start:
+        return None
+    start_dt = storage.parse_dt(start)
+    now = datetime.now(timezone.utc)
+    weeks = int((now - start_dt).total_seconds() // (7 * 24 * 3600))
+    nxt = start_dt + timedelta(weeks=weeks + 1)
+    if nxt <= now:
+        nxt += timedelta(weeks=1)
+    return nxt
+
+
+async def run_weekly_legendary():
+    channels = list(storage.spawn_channel_map().keys())
+    random.shuffle(channels)
+    spawns = storage.data.setdefault("spawns", {})
+    for channel_id in channels:
+        current = spawns.get(str(channel_id))
+        if current and not current.get("caught"):
+            continue
+        channel = await visible_channel(channel_id)
+        if channel is None:
+            continue
+        spawn = create_legendary_spawn(test=False)
+        spawns[str(channel_id)] = spawn
+        try:
+            await announce_spawn(channel, spawn)
+        except discord.HTTPException:
+            traceback.print_exc()
+            spawns.pop(str(channel_id), None)
+            storage.save()
+            continue
+        return True
+    return False
+
+
+@tasks.loop(hours=1)
+async def legendary_loop():
+    try:
+        nxt = next_weekly_legendary_time()
+        if nxt is None or datetime.now(timezone.utc) < nxt:
+            return
+        if await run_weekly_legendary():
+            storage.data["legendary_start"] = nxt.isoformat()
+            storage.save()
+    except Exception:
+        traceback.print_exc()
+
+
 @bot.event
 async def on_ready():
-    global _booted
+    global _booted, _legendary_started
     print(f"Logged in as {bot.user}")
     print(f"Saving data to {storage.DATA_PATH}")
     await load_cogs()
@@ -187,6 +289,9 @@ async def on_ready():
             print(f"Failed to sync slash commands: {exc}")
     if not spawn_loop.is_running():
         spawn_loop.start()
+    if not _legendary_started:
+        _legendary_started = True
+        legendary_loop.start()
 
 
 @bot.event
@@ -248,6 +353,33 @@ async def handle_catch(channel, author):
         await channel.send("Nothing to catch here.")
         return
 
+    if spawn.get("test"):
+        storage.save()
+        embed = discord.Embed(
+            description=(
+                f"**TEST CATCH** — **{author.display_name}** caught the test **{spawn['name']}**.\n"
+                "You did **not** keep it, and no Master Ball was used."
+            ),
+            color=0xAAAAAA,
+        )
+        embed.set_thumbnail(url=storage.get_sprite(spawn["dex"], False))
+        await channel.send(embed=embed)
+        return
+
+    legendary = bool(spawn.get("legendary"))
+    if legendary:
+        inv = user.setdefault("inventory", {})
+        if inv.get("masterball", 0) < 1:
+            spawns[key] = spawn
+            await channel.send(
+                "You need a **Master Ball** to catch this. It stays up until someone who has one catches it.\n"
+                "`!buy masterball` is 500 coins."
+            )
+            return
+        inv["masterball"] -= 1
+        if inv["masterball"] <= 0:
+            inv.pop("masterball", None)
+
     name = spawn["name"]
     dex = spawn["dex"]
     shiny = apply_shiny_charm(user, bool(spawn.get("shiny", False)))
@@ -270,7 +402,8 @@ async def handle_catch(channel, author):
             evo.set_image(url=storage.get_sprite(grinder.get("dex", 1), grinder.get("shiny")))
             await channel.send(embed=evo)
 
-    storage.set_late_catch(channel.id, {"name": name, "dex": dex, "shiny": shiny}, catch_time)
+    if not legendary:
+        storage.set_late_catch(channel.id, {"name": name, "dex": dex, "shiny": shiny}, catch_time)
     storage.save()
 
     count = sum(1 for p in user["pokemon"] if p["name"] == name)
@@ -282,6 +415,8 @@ async def handle_catch(channel, author):
         f"this cutie was caught in {time_text}!!!!\n"
         f"+{coins} coins"
     )
+    if legendary:
+        desc += "\nUsed a **Master Ball**. Only one person can catch this."
     if not user.get("has_starter", False):
         remaining = 2 - user.get("catches_without_starter", 0)
         if remaining > 0:
@@ -378,6 +513,54 @@ async def evolve(ctx, *, name: str):
     user["last_evolve"] = datetime.now(timezone.utc).isoformat()
     storage.save()
     await ctx.send(f"**{old}** evolved into **{target['name']}**!")
+
+
+@bot.command()
+async def daily(ctx):
+    user = storage.ensure_user(ctx.author.id)
+    wait = storage.cooldown_remaining(user.get("last_daily"), 24)
+    if wait is not None:
+        await ctx.send(f"Already claimed. Try again in {storage.format_wait(wait)}.")
+        return
+    user["coins"] = user.get("coins", 0) + 25
+    user["last_daily"] = datetime.now(timezone.utc).isoformat()
+    storage.save()
+    await ctx.send(f"+25 coins! You now have **{user['coins']}**.")
+
+
+@bot.command()
+async def legendary(ctx):
+    if not is_admin(ctx):
+        await ctx.send("Admins only.")
+        return
+    key = str(ctx.channel.id)
+    current = storage.data.get("spawns", {}).get(key)
+    if current and not current.get("caught"):
+        await ctx.send("There's already a Pokémon in this channel.")
+        return
+    spawn = create_legendary_spawn(test=True)
+    storage.data.setdefault("spawns", {})[key] = spawn
+    try:
+        await announce_spawn(ctx.channel, spawn)
+    except discord.HTTPException:
+        storage.data.get("spawns", {}).pop(key, None)
+        storage.save()
+        await ctx.send("Couldn't post the test legendary.")
+
+
+@bot.command()
+async def legendarystart(ctx):
+    if not is_admin(ctx):
+        await ctx.send("Admins only.")
+        return
+    now = datetime.now(timezone.utc)
+    storage.data["legendary_start"] = now.isoformat()
+    storage.save()
+    nxt = next_weekly_legendary_time()
+    await ctx.send(
+        "Weekly legendary cycle started.\n"
+        f"Next one is around `{nxt.strftime('%Y-%m-%d %H:%M UTC')}`."
+    )
 
 
 if __name__ == "__main__":
