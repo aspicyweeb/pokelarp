@@ -1,45 +1,75 @@
+import discord
 from discord.ext import commands
 
 import cogs as storage
-from cogs import NAME_TO_DEX, find_owned, note_dex, remember_species_level
-
-
-def keep_in_dex(user, mon):
-    if not mon:
-        return
-    note_dex(user, mon.get("dex"))
-    note_dex(user, NAME_TO_DEX.get(mon.get("name")))
-    if mon.get("name"):
-        remember_species_level(user, mon["name"], mon.get("level") or 1)
+from cogs import find_owned, mon_level
 
 
 class Release(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
+    async def _confirm(self, ctx, prompt):
+        await ctx.send(prompt)
+        def check(m):
+            return m.author == ctx.author and m.channel == ctx.channel and m.content.lower() in ("yes", "y")
+        try:
+            await self.bot.wait_for("message", check=check, timeout=30)
+            return True
+        except TimeoutError:
+            await ctx.send("Canceled.")
+            return False
+
     @commands.command()
-    async def release(self, ctx, *, name: str = None):
-        if not name:
-            await ctx.send("Usage: `!release <pokemon>`")
+    async def release(self, ctx, *, args: str = None):
+        if not args:
+            await ctx.send("Usage: `!release <pokemon>` | `!release all <pokemon>` | `!release all`")
             return
-        user = storage.data.get("users", {}).get(str(ctx.author.id))
-        if not user or not user.get("pokemon"):
+
+        user = storage.ensure_user(ctx.author.id)
+        pokemon = user.get("pokemon", [])
+        if not pokemon:
             await ctx.send("You don't have any Pokémon.")
             return
-        mon = find_owned(user, name)
-        if mon is None:
-            await ctx.send(f"You don't have a {name} to release.")
+
+        args = args.strip()
+        if args.lower() == "all":
+            if not await self._confirm(ctx, f"Release **all {len(pokemon)}** Pokémon for **{len(pokemon) * 2}** coins? Reply `yes` to confirm."):
+                return
+            count = len(pokemon)
+            user["pokemon"] = []
+            user["coins"] = user.get("coins", 0) + (count * 2)
+            storage.save()
+            await ctx.send(f"Released **{count}** Pokémon. +**{count * 2}** coins.")
+            return
+
+        if args.lower().startswith("all "):
+            name = args[4:].strip()
+            matches = [mon for mon in pokemon if mon["name"].lower() == name.lower() or (mon.get("nickname") and mon["nickname"].lower() == name.lower())]
+            if not matches:
+                await ctx.send(f"You don't have any **{name}**.")
+                return
+            if not await self._confirm(ctx, f"Release all **{len(matches)}** **{matches[0]['name']}** for **{len(matches) * 2}** coins? Reply `yes`."):
+                return
+            for mon in matches:
+                pokemon.remove(mon)
+            user["coins"] = user.get("coins", 0) + (len(matches) * 2)
+            storage.save()
+            await ctx.send(f"Released **{len(matches)}** **{matches[0]['name']}**. +**{len(matches) * 2}** coins.")
+            return
+
+        # single
+        mon = find_owned(user, args)
+        if not mon:
+            await ctx.send(f"You don't have a **{args}**.")
             return
         if storage.mon_offered(mon):
-            await ctx.send("That Pokémon is offered in a trade. `!cancel` the trade first.")
+            await ctx.send("That Pokémon is in a trade. Cancel the trade first.")
             return
-        removed = storage.pop_pokemon(user, lambda other: other is mon)
-        if removed is None:
-            await ctx.send(f"You don't have a {name} to release.")
-            return
-        keep_in_dex(user, removed)
+        pokemon.remove(mon)
+        user["coins"] = user.get("coins", 0) + 2
         storage.save()
-        await ctx.send(f"Released your **{removed['name']}**.")
+        await ctx.send(f"Released **{mon['name']}**. +2 coins.")
 
 
 async def setup(bot):
