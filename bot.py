@@ -43,20 +43,38 @@ bot = commands.Bot(command_prefix="!", intents=intents, help_command=None, case_
 _missing_channels = set()
 _booted = False
 
+LEGENDARIES = ["Mew", "Mewtwo", "Articuno", "Zapdos", "Moltres", "Raikou", "Entei", "Suicune", "Lugia", "Ho-Oh", "Celebi"]
+
 
 async def announce_spawn(channel, spawn):
     name = spawn["name"]
     shiny = spawn.get("shiny", False)
-    title = f"✨ A wild shiny {name} appeared!" if shiny else f"A wild {name} appeared!"
-    embed = discord.Embed(
-        title=title,
-        description="Type **catch** to catch it!",
-        color=0xFFD700 if shiny else 0xFF69B4,
-    )
+    legendary = spawn.get("legendary", False)
+
+    if legendary:
+        title = f"✨ A legendary {name} appeared!"
+        description = (
+            "**Weekly Legendary!**\n"
+            "Only one person can catch this.\n"
+            "You need a **Master Ball** (500 coins in the shop).\n"
+            "Type **catch** if you have one."
+        )
+        color = 0xFFD700
+    else:
+        title = f"✨ A wild shiny {name} appeared!" if shiny else f"A wild {name} appeared!"
+        description = "Type **catch** to catch it!"
+        color = 0xFFD700 if shiny else 0xFF69B4
+
+    embed = discord.Embed(title=title, description=description, color=color)
     embed.set_image(url=spawn["sprite"])
     dex = spawn.get("dex", 1)
     gen = "Gen 2" if dex >= 152 else "Gen 1"
-    embed.set_footer(text=f"Pokelarp • {gen}" + (" • SHINY" if shiny else ""))
+    footer = f"Pokelarp • {gen}"
+    if shiny:
+        footer += " • SHINY"
+    if legendary:
+        footer += " • LEGENDARY"
+    embed.set_footer(text=footer)
     message = await channel.send(embed=embed)
     spawn["message_id"] = message.id
     storage.save()
@@ -119,6 +137,25 @@ def create_spawn(channel_id, now=None):
     if rates:
         wait = random.randint(rates["min"], rates["max"])
         storage.schedule_next_spawn(channel_id, now + timedelta(minutes=wait))
+    storage.save()
+    return spawn
+
+
+def create_legendary_spawn(channel_id, now=None):
+    now = now or datetime.now(timezone.utc)
+    name = random.choice(LEGENDARIES)
+    dex = storage.NAME_TO_DEX[name]
+    spawn = {
+        "name": name,
+        "dex": dex,
+        "sprite": storage.get_sprite(dex, False),
+        "shiny": False,
+        "spawned_at": now.isoformat(),
+        "channel_id": channel_id,
+        "legendary": True,
+    }
+    storage.data.setdefault("spawns", {})[str(channel_id)] = spawn
+    storage.record_spawn(name)
     storage.save()
     return spawn
 
@@ -202,6 +239,14 @@ async def handle_catch(channel, author, spawn_channel_id, spawn):
             "Use `!starter` to choose Bulbasaur, Charmander, or Squirtle before catching more."
         )
         return
+
+    if spawn.get("legendary"):
+        if not user.get("inventory", {}).get("masterball", 0):
+            await channel.send("You need a **Master Ball** to catch this legendary!")
+            return
+        user["inventory"]["masterball"] -= 1
+        if user["inventory"]["masterball"] <= 0:
+            user["inventory"].pop("masterball", None)
 
     name = spawn["name"]
     dex = spawn["dex"]
@@ -402,6 +447,18 @@ async def spawn(ctx):
         await ctx.send("There's already a Pokémon spawned in this channel!")
         return
     created = create_spawn(ctx.channel.id)
+    await announce_spawn(ctx.channel, created)
+
+
+@bot.command()
+async def legendary(ctx):
+    if not is_admin(ctx):
+        await ctx.send("Admins only.")
+        return
+    if str(ctx.channel.id) in storage.data.get("spawns", {}):
+        await ctx.send("There's already a Pokémon spawned in this channel!")
+        return
+    created = create_legendary_spawn(ctx.channel.id)
     await announce_spawn(ctx.channel, created)
 
 
