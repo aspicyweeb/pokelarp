@@ -655,6 +655,11 @@ def grant_catch(user, name, dex, shiny):
     return mon, coins
 
 
+def record_spawn(name):
+    stats = data.setdefault("spawn_stats", {})
+    stats[name] = stats.get(name, 0) + 1
+
+
 def default_data_path():
     env = os.getenv("DATA_PATH")
     if env:
@@ -680,6 +685,7 @@ data = {
     "spawn_channels": {},
     "trades": {},
     "late_catches": {},
+    "spawn_stats": {},
 }
 
 
@@ -691,6 +697,7 @@ def _empty():
         "spawn_channels": {},
         "trades": {},
         "late_catches": {},
+        "spawn_stats": {},
         "spawn_channels_seeded": False,
     }
 
@@ -721,272 +728,9 @@ def load():
     loaded.setdefault("spawn_channels", {})
     loaded.setdefault("trades", {})
     loaded.setdefault("late_catches", {})
+    loaded.setdefault("spawn_stats", {})
     # Older builds kept a single global spawn, which blocked every channel.
     legacy = loaded.get("current_spawn")
     if legacy and isinstance(legacy, dict) and not loaded["spawns"]:
         channel_id = legacy.get("channel_id")
         if channel_id is not None:
-            loaded["spawns"][str(channel_id)] = legacy
-    loaded["current_spawn"] = None
-    data = loaded
-    seeded = _seed_channels(save_now=False)
-    migrated = _migrate_last_spawns()
-    migrated_users = _migrate_users()
-    if seeded or migrated or legacy or migrated_users:
-        save()
-    return data
-
-
-def save():
-    directory = os.path.dirname(DATA_PATH)
-    if directory:
-        os.makedirs(directory, exist_ok=True)
-    tmp = DATA_PATH + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, indent=2)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(tmp, DATA_PATH)
-
-
-def _seed_channels(save_now=True):
-    if data.get("spawn_channels_seeded"):
-        return False
-    for channel_id, rates in DEFAULT_SPAWN_CHANNELS.items():
-        data["spawn_channels"].setdefault(
-            str(channel_id), {"min": rates["min"], "max": rates["max"]}
-        )
-    data["spawn_channels_seeded"] = True
-    if save_now:
-        save()
-    return True
-
-
-def _migrate_users():
-    """Give every mon a stable id, remember species already owned, and unlock stuck starter picks."""
-    changed = False
-    users = data.get("users", {})
-    for user in users.values():
-        if not isinstance(user, dict):
-            continue
-        if user.pop("picking_starter", None):
-            changed = True
-        pokemon = user.setdefault("pokemon", [])
-        user.setdefault("inventory", {})
-        user.setdefault("levels", {})
-        dexes = []
-        seen = set()
-        for raw in user.get("dex") or []:
-            try:
-                number = int(raw)
-            except (TypeError, ValueError):
-                changed = True
-                continue
-            if number not in seen:
-                seen.add(number)
-                dexes.append(number)
-        if dexes != user.get("dex"):
-            changed = True
-        user["dex"] = dexes
-        for mon in pokemon:
-            if not isinstance(mon, dict):
-                continue
-            if not mon.get("id"):
-                mon["id"] = uuid.uuid4().hex
-                changed = True
-            dex = mon.get("dex")
-            if dex is None and mon.get("name") in NAME_TO_DEX:
-                mon["dex"] = NAME_TO_DEX[mon["name"]]
-                dex = mon["dex"]
-                changed = True
-            try:
-                number = int(dex) if dex is not None else None
-            except (TypeError, ValueError):
-                number = None
-            if number and number not in seen:
-                dexes.append(number)
-                seen.add(number)
-                changed = True
-    for trade in data.get("trades", {}).values():
-        if not isinstance(trade, dict):
-            continue
-        for side in ("a", "b"):
-            offer = trade.get(f"offer_{side}")
-            uid = trade.get(side)
-            if not isinstance(offer, dict) or offer.get("id") or not uid:
-                continue
-            owner = users.get(str(uid), {})
-            for mon in owner.get("pokemon", []):
-                if not isinstance(mon, dict) or not mon.get("id"):
-                    continue
-                if mon.get("caught_at") == offer.get("caught_at") and mon.get("name") == offer.get("name"):
-                    offer["id"] = mon["id"]
-                    changed = True
-                    break
-    return changed
-
-
-def _migrate_last_spawns():
-    """Old builds stored last_spawn_<channel> and rerolled the wait every minute.
-    Keep a single future timestamp so a restart doesn't spawn everything at once.
-    """
-    now = datetime.now(timezone.utc)
-    migrated = False
-    for key, value in list(data.items()):
-        if not isinstance(key, str) or not key.startswith("last_spawn_"):
-            continue
-        channel_id = key[len("last_spawn_") :]
-        data.setdefault("next_spawn", {})
-        if channel_id in data["next_spawn"]:
-            continue
-        try:
-            last = parse_dt(value)
-        except (TypeError, ValueError):
-            continue
-        rates = data.get("spawn_channels", {}).get(channel_id, {"min": 5})
-        earliest = last + timedelta(minutes=int(rates.get("min", 5)))
-        data["next_spawn"][channel_id] = (earliest if earliest > now else now).isoformat()
-        migrated = True
-    return migrated
-
-
-def spawn_channel_map():
-    """channel id -> {min, max} minutes. Includes admin-added channels."""
-    result = {}
-    for key, rates in data.get("spawn_channels", {}).items():
-        try:
-            channel_id = int(key)
-        except (TypeError, ValueError):
-            continue
-        min_m = int(rates.get("min", 5))
-        max_m = int(rates.get("max", min_m))
-        result[channel_id] = {"min": min_m, "max": max(max_m, min_m)}
-    return result
-
-
-def set_spawn_rate(channel_id, min_minutes, max_minutes):
-    data.setdefault("spawn_channels", {})[str(channel_id)] = {
-        "min": min_minutes,
-        "max": max_minutes,
-    }
-    save()
-
-
-def remove_spawn_channel(channel_id):
-    data.get("spawn_channels", {}).pop(str(channel_id), None)
-    data.get("spawns", {}).pop(str(channel_id), None)
-    data.get("next_spawn", {}).pop(str(channel_id), None)
-    save()
-
-
-def ensure_user(user_id):
-    user_id = str(user_id)
-    users = data.setdefault("users", {})
-    if user_id not in users:
-        users[user_id] = {
-            "pokemon": [],
-            "levels": {},
-            "has_starter": False,
-            "catches_without_starter": 0,
-            "coins": 0,
-            "inventory": {},
-            "dex": [],
-        }
-    user = users[user_id]
-    user.setdefault("pokemon", [])
-    user.setdefault("levels", {})
-    user.setdefault("has_starter", False)
-    user.setdefault("catches_without_starter", 0)
-    user.setdefault("coins", 0)
-    user.setdefault("inventory", {})
-    user.setdefault("dex", [])
-    return user
-
-
-def blank_user():
-    return {
-        "pokemon": [],
-        "levels": {},
-        "has_starter": False,
-        "catches_without_starter": 0,
-        "coins": 0,
-        "inventory": {},
-    }
-
-
-def pop_pokemon(user, pred):
-    for index, mon in enumerate(user.get("pokemon", [])):
-        if pred(mon):
-            return user["pokemon"].pop(index)
-    return None
-
-
-def cooldown_remaining(iso_value, hours):
-    if not iso_value:
-        return None
-    ready_at = parse_dt(iso_value) + timedelta(hours=hours)
-    now = datetime.now(timezone.utc)
-    if now >= ready_at:
-        return None
-    return ready_at - now
-
-
-def format_wait(delta):
-    total = int(delta.total_seconds())
-    hours, rem = divmod(total, 3600)
-    minutes = rem // 60
-    if hours and minutes:
-        return f"{hours}h {minutes}m"
-    if hours:
-        return f"{hours}h"
-    return f"{max(minutes, 1)}m"
-
-
-def set_late_catch(channel_id, pokemon, when=None):
-    when = when or datetime.now(timezone.utc)
-    data.setdefault("late_catches", {})[str(channel_id)] = {
-        "pokemon": {
-            "name": pokemon["name"],
-            "dex": pokemon["dex"],
-            "shiny": bool(pokemon.get("shiny", False)),
-        },
-        "at": when.isoformat(),
-    }
-
-
-def get_late_catch(channel_id):
-    entry = data.get("late_catches", {}).get(str(channel_id))
-    if not entry:
-        return None
-    try:
-        at = parse_dt(entry["at"])
-    except (KeyError, ValueError):
-        return None
-    return entry["pokemon"], at
-
-
-def mon_offered(mon):
-    mid = mon.get("id")
-    caught_at = mon.get("caught_at")
-    for trade in data.get("trades", {}).values():
-        for key in ("offer_a", "offer_b"):
-            offer = trade.get(key)
-            if not offer:
-                continue
-            if mid and offer.get("id") and offer["id"] == mid:
-                return True
-            if not mid or not offer.get("id"):
-                if offer.get("caught_at") == caught_at and offer.get("name") == mon.get("name"):
-                    return True
-    return False
-
-
-def schedule_next_spawn(channel_id, when):
-    data.setdefault("next_spawn", {})[str(channel_id)] = when.isoformat()
-
-
-def next_spawn_at(channel_id):
-    raw = data.get("next_spawn", {}).get(str(channel_id))
-    if not raw:
-        return None
-    return parse_dt(raw)
