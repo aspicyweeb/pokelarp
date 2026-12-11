@@ -10,77 +10,70 @@ class Help(commands.Cog):
     @app_commands.command(name="commands", description="Show all PokéLarp commands")
     async def commands_slash(self, interaction: discord.Interaction):
         embed = discord.Embed(title="PokéLarp Commands", color=0xFF69B4)
-
         embed.add_field(
             name="Catching",
             value=(
                 "`catch` — catch the wild Pokémon in this channel\n"
                 "`!starter` — pick your starter (once)\n"
                 "`!ball` — copy of the last catch here, within 5 min\n"
-                "`!greatball` — same, within 15 min"
+                "`!greatball` — same, within 15 min\n"
+                "`Master Ball` — required to catch legendaries (buy from shop)"
             ),
             inline=False,
         )
-
         embed.add_field(
             name="Your Pokémon",
             value=(
-                "`!bag` — your Pokémon (5 per page, sorted by count)\n"
-                "`!bag shinies` / `!bag fire` — filters\n"
+                "`!bag` — see your Pokémon + coins\n"
+                "`!bag shinies` / `!bag Fire` — filters\n"
                 "`!info <name>` — details on one\n"
-                "`!dupes` — only species you have more than one of\n"
-                "`!missing` / `!missing 1` / `!missing 2` — what you still need\n"
-                "`!dex 1` / `!dex 2` — Pokédex progress"
+                "`!nickname <pokemon> <name>` — rename\n"
+                "`!release <pokemon>` — release one for 2 coins\n"
+                "`!release <amount> <pokemon>` — release that many for 2 coins each\n"
+                "`!release all <pokemon>` — release all of that Pokémon\n"
+                "`!release all` — release everything\n"
+                "`!dupes` — list your duplicates\n"
+                "`!missing` / `!missing1` / `!missing2` — missing Pokémon\n"
+                "`!dex gen 1` / `!dex gen 2` — Pokédex progress\n"
+                "`!evolve <pokemon>` — free evolve, once a day (first stage)\n"
+                "`!grind <pokemon>` — set your grinder\n"
+                "`!level` — check your grinder’s level"
             ),
             inline=False,
         )
-
         embed.add_field(
-            name="Managing Pokémon",
-            value=(
-                "`!release <pokemon>` — release one (+2 coins)\n"
-                "`!release all <pokemon>` — release every copy of that species\n"
-                "`!release all` — release everything (confirmation)\n"
-                "`!evolve <pokemon>` — free evolve, once a day\n"
-                "`!stone <pokemon>` — evolve with a stone\n"
-                "`!grind <pokemon>` — set a Pokémon to gain XP from chatting"
-            ),
-            inline=False,
-        )
-
-        embed.add_field(
-            name="Gifting & Trading",
-            value=(
-                "`!gift @user <pokemon>` — gift one\n"
-                "`!gift @user all <pokemon>` — gift every copy of that species\n"
-                "`!drain @user` — give someone all your Pokémon (confirmation)\n"
-                "`!trade @user` — start a trade"
-            ),
-            inline=False,
-        )
-
-        embed.add_field(
-            name="Coins & Shop",
+            name="Daily & Shop",
             value=(
                 "`!daily` — claim 25 coins (every 24h)\n"
-                "`!donate @user <amount>` — send coins\n"
-                "`!request @user <amount>` — request coins\n"
                 "`!shop` — see items\n"
-                "`!buy ball|greatball|candy|stone|charm`"
+                "`!buy ball|greatball|candy|stone|charm|masterball`\n"
+                "`!candy <pokemon>` — level up one\n"
+                "`!stone <pokemon>` — evolve, including second stage\n"
+                "`!charm` — next catch has a 5% shiny chance"
             ),
             inline=False,
         )
-
         embed.add_field(
-            name="Other",
+            name="Social & Coins",
             value=(
+                "`!gift @user <pokemon>` — give a Pokémon\n"
+                "`!trade @user` — start a trade, then `!offer` / `!confirm`\n"
+                "`!donate @user <amount>` — give coins\n"
+                "`!request @user <amount>` — ask for coins\n"
                 "`!me` — your profile\n"
-                "`!lb` — top catchers\n"
-                "`!balance` — check your coins"
+                "`!leaderboard` — top catchers"
             ),
             inline=False,
         )
-
+        embed.add_field(
+            name="Admin",
+            value=(
+                "`!spawn` — force a normal spawn\n"
+                "`!legendary` — force a test legendary spawn\n"
+                "`!legendarystart` — start the weekly legendary cycle"
+            ),
+            inline=False,
+        )
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
