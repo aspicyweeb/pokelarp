@@ -72,192 +72,315 @@ RARITY = {
 RARE_POKEMON = {'Snorlax', 'Dratini', 'Zapdos', 'Mew', 'Mewtwo', 'Articuno', 'Lapras', 'Moltres',
                 'Raikou', 'Entei', 'Suicune', 'Lugia', 'Ho-Oh', 'Celebi', 'Larvitar', 'Tyranitar'}
 
-EVO_MAP = {'Abra': 'Kadabra', 'Bellsprout': 'Weepinbell', 'Bulbasaur': 'Ivysaur',
- 'Caterpie': 'Metapod', 'Charmander': 'Charmeleon', 'Cubone': 'Marowak',
- 'Diglett': 'Dugtrio', 'Doduo': 'Dodrio', 'Dratini': 'Dragonair',
- 'Drowzee': 'Hypno', 'Ekans': 'Arbok', 'Exeggcute': 'Exeggutor',
- 'Gastly': 'Haunter', 'Geodude': 'Graveler', 'Goldeen': 'Seaking',
- 'Grimer': 'Muk', 'Growlithe': 'Arcanine', 'Horsea': 'Seadra',
- 'Koffing': 'Weezing', 'Krabby': 'Kingler', 'Machop': 'Machoke',
- 'Magikarp': 'Gyarados', 'Magnemite': 'Magneton', 'Mankey': 'Primeape',
- 'Meowth': 'Persian', 'Nidoran♀': 'Nidorina', 'Nidoran♂': 'Nidorino',
- 'Oddish': 'Gloom', 'Paras': 'Parasect', 'Pidgey': 'Pidgeotto',
- 'Poliwag': 'Poliwhirl', 'Ponyta': 'Rapidash', 'Psyduck': 'Golduck',
- 'Rattata': 'Raticate', 'Rhyhorn': 'Rhydon', 'Sandshrew': 'Sandslash',
- 'Seel': 'Dewgong', 'Shellder': 'Cloyster', 'Slowpoke': 'Slowbro',
- 'Spearow': 'Fearow', 'Squirtle': 'Wartortle', 'Staryu': 'Starmie',
- 'Tentacool': 'Tentacruel', 'Venonat': 'Venomoth', 'Voltorb': 'Electrode',
- 'Weedle': 'Kakuna', 'Zubat': 'Golbat',
- 'Chikorita': 'Bayleef', 'Bayleef': 'Meganium', 'Cyndaquil': 'Quilava',
- 'Quilava': 'Typhlosion', 'Totodile': 'Croconaw', 'Croconaw': 'Feraligatr',
- 'Sentret': 'Furret', 'Hoothoot': 'Noctowl', 'Ledyba': 'Ledian',
- 'Spinarak': 'Ariados', 'Chinchou': 'Lanturn', 'Natu': 'Xatu',
- 'Mareep': 'Flaaffy', 'Flaaffy': 'Ampharos', 'Marill': 'Azumarill',
- 'Hoppip': 'Skiploom', 'Skiploom': 'Jumpluff', 'Wooper': 'Quagsire',
- 'Pineco': 'Forretress', 'Snubbull': 'Granbull', 'Teddiursa': 'Ursaring',
- 'Slugma': 'Magcargo', 'Swinub': 'Piloswine', 'Remoraid': 'Octillery',
- 'Houndour': 'Houndoom', 'Phanpy': 'Donphan', 'Larvitar': 'Pupitar',
- 'Pupitar': 'Tyranitar'}
-
-STARTERS = {'1': {'dex': 1, 'name': 'Bulbasaur'},
- '2': {'dex': 4, 'name': 'Charmander'},
- '3': {'dex': 7, 'name': 'Squirtle'}}
-
-STONE_EVOLUTIONS = {'Abra': 'Kadabra', 'Bellsprout': 'Weepinbell', 'Bulbasaur': 'Ivysaur',
- 'Caterpie': 'Metapod', 'Charmander': 'Charmeleon', 'Charmeleon': 'Charizard',
- 'Clefairy': 'Clefable', 'Cubone': 'Marowak', 'Diglett': 'Dugtrio',
- 'Doduo': 'Dodrio', 'Dragonair': 'Dragonite', 'Dratini': 'Dragonair',
- 'Drowzee': 'Hypno', 'Eevee': 'Vaporeon', 'Ekans': 'Arbok',
- 'Exeggcute': 'Exeggutor', 'Gastly': 'Haunter', 'Geodude': 'Graveler',
- 'Gloom': 'Vileplume', 'Goldeen': 'Seaking', 'Graveler': 'Golem',
- 'Grimer': 'Muk', 'Growlithe': 'Arcanine', 'Haunter': 'Gengar',
- 'Horsea': 'Seadra', 'Ivysaur': 'Venusaur', 'Jigglypuff': 'Wigglytuff',
- 'Kabuto': 'Kabutops', 'Kadabra': 'Alakazam', 'Kakuna': 'Beedrill',
- 'Koffing': 'Weezing', 'Krabby': 'Kingler', 'Machoke': 'Machamp',
- 'Machop': 'Machoke', 'Magikarp': 'Gyarados', 'Magnemite': 'Magneton',
- 'Mankey': 'Primeape', 'Meowth': 'Persian', 'Metapod': 'Butterfree',
- 'Nidoran♀': 'Nidorina', 'Nidoran♂': 'Nidorino', 'Nidorina': 'Nidoqueen',
- 'Nidorino': 'Nidoking', 'Oddish': 'Gloom', 'Omanyte': 'Omastar',
- 'Paras': 'Parasect', 'Pidgeotto': 'Pidgeot', 'Pidgey': 'Pidgeotto',
- 'Pikachu': 'Raichu', 'Poliwag': 'Poliwhirl', 'Poliwhirl': 'Poliwrath',
- 'Ponyta': 'Rapidash', 'Psyduck': 'Golduck', 'Rattata': 'Raticate',
- 'Rhyhorn': 'Rhydon', 'Sandshrew': 'Sandslash', 'Seel': 'Dewgong',
- 'Shellder': 'Cloyster', 'Slowpoke': 'Slowbro', 'Spearow': 'Fearow',
- 'Squirtle': 'Wartortle', 'Staryu': 'Starmie', 'Tentacool': 'Tentacruel',
- 'Venonat': 'Venomoth', 'Voltorb': 'Electrode', 'Vulpix': 'Ninetales',
- 'Wartortle': 'Blastoise', 'Weedle': 'Kakuna', 'Weepinbell': 'Victreebel',
- 'Zubat': 'Golbat', 'Pichu': 'Pikachu', 'Cleffa': 'Clefairy',
- 'Igglybuff': 'Jigglypuff', 'Togepi': 'Togetic', 'Gloom': 'Bellossom',
- 'Poliwhirl': 'Politoed', 'Slowpoke': 'Slowking', 'Onix': 'Steelix',
- 'Scyther': 'Scizor', 'Seadra': 'Kingdra', 'Porygon': 'Porygon2'}
-
-EEVEE_FORMS = {
-    "vaporeon": "Vaporeon", "jolteon": "Jolteon", "flareon": "Flareon",
-    "espeon": "Espeon", "umbreon": "Umbreon",
+# Base stats (HP, Atk, Def, SpA, SpD, Spe) — Gen 1 + Gen 2
+BASE_STATS = {
+    "Bulbasaur": (45, 49, 49, 65, 65, 45),
+    "Ivysaur": (60, 62, 63, 80, 80, 60),
+    "Venusaur": (80, 82, 83, 100, 100, 80),
+    "Charmander": (39, 52, 43, 60, 50, 65),
+    "Charmeleon": (58, 64, 58, 80, 65, 80),
+    "Charizard": (78, 84, 78, 109, 85, 100),
+    "Squirtle": (44, 48, 65, 50, 64, 43),
+    "Wartortle": (59, 63, 80, 65, 80, 58),
+    "Blastoise": (79, 83, 100, 85, 105, 78),
+    "Caterpie": (45, 30, 35, 20, 20, 45),
+    "Metapod": (50, 20, 55, 25, 25, 30),
+    "Butterfree": (60, 45, 50, 90, 80, 70),
+    "Weedle": (40, 35, 30, 20, 20, 50),
+    "Kakuna": (45, 25, 50, 25, 25, 35),
+    "Beedrill": (65, 90, 40, 45, 80, 75),
+    "Pidgey": (40, 45, 40, 35, 35, 56),
+    "Pidgeotto": (63, 60, 55, 50, 50, 71),
+    "Pidgeot": (83, 80, 75, 70, 70, 101),
+    "Rattata": (30, 56, 35, 25, 35, 72),
+    "Raticate": (55, 81, 60, 50, 70, 97),
+    "Spearow": (40, 60, 30, 31, 31, 70),
+    "Fearow": (65, 90, 65, 61, 61, 100),
+    "Ekans": (35, 60, 44, 40, 54, 55),
+    "Arbok": (60, 95, 69, 65, 79, 80),
+    "Pikachu": (35, 55, 40, 50, 50, 90),
+    "Raichu": (60, 90, 55, 90, 80, 110),
+    "Sandshrew": (50, 75, 85, 20, 30, 40),
+    "Sandslash": (75, 100, 110, 45, 55, 65),
+    "Nidoran♀": (55, 47, 52, 40, 40, 41),
+    "Nidorina": (70, 62, 67, 55, 55, 56),
+    "Nidoqueen": (90, 92, 87, 75, 85, 76),
+    "Nidoran♂": (46, 57, 40, 40, 40, 50),
+    "Nidorino": (61, 72, 57, 55, 55, 65),
+    "Nidoking": (81, 102, 77, 85, 75, 85),
+    "Clefairy": (70, 45, 48, 60, 65, 35),
+    "Clefable": (95, 70, 73, 95, 90, 60),
+    "Vulpix": (38, 41, 40, 50, 65, 65),
+    "Ninetales": (73, 76, 75, 81, 100, 100),
+    "Jigglypuff": (115, 45, 20, 45, 25, 20),
+    "Wigglytuff": (140, 70, 45, 85, 50, 45),
+    "Zubat": (40, 45, 35, 30, 40, 55),
+    "Golbat": (75, 80, 70, 65, 75, 90),
+    "Oddish": (45, 50, 55, 75, 65, 30),
+    "Gloom": (60, 65, 70, 85, 75, 40),
+    "Vileplume": (75, 80, 85, 110, 90, 50),
+    "Paras": (35, 70, 55, 45, 55, 25),
+    "Parasect": (60, 95, 80, 60, 80, 30),
+    "Venonat": (60, 55, 50, 40, 55, 45),
+    "Venomoth": (70, 65, 60, 90, 75, 90),
+    "Diglett": (10, 55, 25, 35, 45, 95),
+    "Dugtrio": (35, 100, 50, 50, 70, 120),
+    "Meowth": (40, 45, 35, 40, 40, 90),
+    "Persian": (65, 70, 60, 65, 65, 115),
+    "Psyduck": (50, 52, 48, 65, 50, 55),
+    "Golduck": (80, 82, 78, 95, 80, 85),
+    "Mankey": (40, 80, 35, 35, 45, 70),
+    "Primeape": (65, 105, 60, 60, 70, 95),
+    "Growlithe": (55, 70, 45, 70, 50, 60),
+    "Arcanine": (90, 110, 80, 100, 80, 95),
+    "Poliwag": (40, 50, 40, 40, 40, 90),
+    "Poliwhirl": (65, 65, 65, 50, 50, 90),
+    "Poliwrath": (90, 95, 95, 70, 90, 70),
+    "Abra": (25, 20, 15, 105, 55, 90),
+    "Kadabra": (40, 35, 30, 120, 70, 105),
+    "Alakazam": (55, 50, 45, 135, 95, 120),
+    "Machop": (70, 80, 50, 35, 35, 35),
+    "Machoke": (80, 100, 70, 50, 60, 45),
+    "Machamp": (90, 130, 80, 65, 85, 55),
+    "Bellsprout": (50, 75, 35, 70, 30, 40),
+    "Weepinbell": (65, 90, 50, 85, 45, 55),
+    "Victreebel": (80, 105, 65, 100, 70, 70),
+    "Tentacool": (40, 40, 35, 50, 100, 70),
+    "Tentacruel": (80, 70, 65, 80, 120, 100),
+    "Geodude": (40, 80, 100, 30, 30, 20),
+    "Graveler": (55, 95, 115, 45, 45, 35),
+    "Golem": (80, 120, 130, 55, 65, 45),
+    "Ponyta": (50, 85, 55, 65, 65, 90),
+    "Rapidash": (65, 100, 70, 80, 80, 105),
+    "Slowpoke": (90, 65, 65, 40, 40, 15),
+    "Slowbro": (95, 75, 110, 100, 80, 30),
+    "Magnemite": (25, 35, 70, 95, 55, 45),
+    "Magneton": (50, 60, 95, 120, 70, 70),
+    "Farfetch'd": (52, 90, 55, 58, 62, 60),
+    "Doduo": (35, 85, 45, 35, 35, 75),
+    "Dodrio": (60, 110, 70, 60, 60, 110),
+    "Seel": (65, 45, 55, 45, 70, 45),
+    "Dewgong": (90, 70, 80, 70, 95, 70),
+    "Grimer": (80, 80, 50, 40, 50, 25),
+    "Muk": (105, 105, 75, 65, 100, 50),
+    "Shellder": (30, 65, 100, 45, 25, 40),
+    "Cloyster": (50, 95, 180, 85, 45, 70),
+    "Gastly": (30, 35, 30, 100, 35, 80),
+    "Haunter": (45, 50, 45, 115, 55, 95),
+    "Gengar": (60, 65, 60, 130, 75, 110),
+    "Onix": (35, 45, 160, 30, 45, 70),
+    "Drowzee": (60, 48, 45, 43, 90, 42),
+    "Hypno": (85, 73, 70, 73, 115, 67),
+    "Krabby": (30, 105, 90, 25, 25, 50),
+    "Kingler": (55, 130, 115, 50, 50, 75),
+    "Voltorb": (40, 30, 50, 55, 55, 100),
+    "Electrode": (60, 50, 70, 80, 80, 150),
+    "Exeggcute": (60, 40, 80, 60, 45, 40),
+    "Exeggutor": (95, 95, 85, 125, 75, 55),
+    "Cubone": (50, 50, 95, 40, 50, 35),
+    "Marowak": (60, 80, 110, 50, 80, 45),
+    "Hitmonlee": (50, 120, 53, 35, 110, 87),
+    "Hitmonchan": (50, 105, 79, 35, 110, 76),
+    "Lickitung": (90, 55, 75, 60, 75, 30),
+    "Koffing": (40, 65, 95, 60, 45, 35),
+    "Weezing": (65, 90, 120, 85, 70, 60),
+    "Rhyhorn": (80, 85, 95, 30, 30, 25),
+    "Rhydon": (105, 130, 120, 45, 45, 40),
+    "Chansey": (250, 5, 5, 35, 105, 50),
+    "Tangela": (65, 55, 115, 100, 40, 60),
+    "Kangaskhan": (105, 95, 80, 40, 80, 90),
+    "Horsea": (30, 40, 70, 70, 25, 60),
+    "Seadra": (55, 65, 95, 95, 45, 85),
+    "Goldeen": (45, 67, 60, 35, 50, 63),
+    "Seaking": (80, 92, 65, 65, 80, 68),
+    "Staryu": (30, 45, 55, 70, 55, 85),
+    "Starmie": (60, 75, 85, 100, 85, 115),
+    "Mr. Mime": (40, 45, 65, 100, 120, 90),
+    "Scyther": (70, 110, 80, 55, 80, 105),
+    "Jynx": (65, 50, 35, 115, 95, 95),
+    "Electabuzz": (65, 83, 57, 95, 85, 105),
+    "Magmar": (65, 95, 57, 100, 85, 93),
+    "Pinsir": (65, 125, 100, 55, 70, 85),
+    "Tauros": (75, 100, 95, 40, 70, 110),
+    "Magikarp": (20, 10, 55, 15, 20, 80),
+    "Gyarados": (95, 125, 79, 60, 100, 81),
+    "Lapras": (130, 85, 80, 85, 95, 60),
+    "Ditto": (48, 48, 48, 48, 48, 48),
+    "Eevee": (55, 55, 50, 45, 65, 55),
+    "Vaporeon": (130, 65, 60, 110, 95, 65),
+    "Jolteon": (65, 65, 60, 110, 95, 130),
+    "Flareon": (65, 130, 60, 95, 110, 65),
+    "Porygon": (65, 60, 70, 85, 75, 40),
+    "Omanyte": (35, 40, 100, 90, 55, 35),
+    "Omastar": (70, 60, 125, 115, 70, 55),
+    "Kabuto": (30, 80, 90, 55, 45, 55),
+    "Kabutops": (60, 115, 105, 65, 70, 80),
+    "Aerodactyl": (80, 105, 65, 60, 75, 130),
+    "Snorlax": (160, 110, 65, 65, 110, 30),
+    "Articuno": (90, 85, 100, 95, 125, 85),
+    "Zapdos": (90, 90, 85, 125, 90, 100),
+    "Moltres": (90, 100, 90, 125, 85, 90),
+    "Dratini": (41, 64, 45, 50, 50, 50),
+    "Dragonair": (61, 84, 65, 70, 70, 70),
+    "Dragonite": (91, 134, 95, 100, 100, 80),
+    "Mewtwo": (106, 110, 90, 154, 90, 130),
+    "Mew": (100, 100, 100, 100, 100, 100),
+    # Gen 2
+    "Chikorita": (45, 49, 65, 49, 65, 45),
+    "Bayleef": (60, 62, 80, 63, 80, 60),
+    "Meganium": (80, 82, 100, 83, 100, 80),
+    "Cyndaquil": (39, 52, 43, 60, 50, 65),
+    "Quilava": (58, 64, 58, 80, 65, 80),
+    "Typhlosion": (78, 84, 78, 109, 85, 100),
+    "Totodile": (50, 65, 64, 44, 48, 43),
+    "Croconaw": (65, 80, 80, 59, 63, 58),
+    "Feraligatr": (85, 105, 100, 79, 83, 78),
+    "Sentret": (35, 46, 34, 35, 45, 20),
+    "Furret": (85, 76, 64, 45, 55, 90),
+    "Hoothoot": (60, 30, 30, 36, 56, 50),
+    "Noctowl": (100, 50, 50, 86, 96, 70),
+    "Ledyba": (40, 20, 30, 40, 80, 55),
+    "Ledian": (55, 35, 50, 55, 110, 85),
+    "Spinarak": (40, 60, 40, 40, 40, 30),
+    "Ariados": (70, 90, 70, 60, 60, 40),
+    "Crobat": (85, 90, 80, 70, 80, 130),
+    "Chinchou": (75, 38, 38, 56, 56, 67),
+    "Lanturn": (125, 58, 58, 76, 76, 67),
+    "Pichu": (20, 40, 15, 35, 35, 60),
+    "Cleffa": (50, 25, 28, 45, 55, 15),
+    "Igglybuff": (90, 30, 15, 40, 20, 15),
+    "Togepi": (35, 20, 65, 40, 65, 20),
+    "Togetic": (55, 40, 85, 80, 105, 40),
+    "Natu": (40, 50, 45, 70, 45, 70),
+    "Xatu": (65, 75, 70, 95, 70, 95),
+    "Mareep": (55, 40, 40, 65, 45, 35),
+    "Flaaffy": (70, 55, 55, 80, 60, 45),
+    "Ampharos": (90, 75, 85, 115, 90, 55),
+    "Bellossom": (75, 80, 95, 90, 100, 50),
+    "Marill": (70, 20, 50, 20, 50, 40),
+    "Azumarill": (100, 50, 80, 60, 80, 50),
+    "Sudowoodo": (70, 100, 115, 30, 65, 30),
+    "Politoed": (90, 75, 75, 90, 100, 70),
+    "Hoppip": (35, 35, 40, 35, 55, 50),
+    "Skiploom": (55, 45, 50, 45, 65, 80),
+    "Jumpluff": (75, 55, 70, 55, 95, 110),
+    "Aipom": (55, 70, 55, 40, 55, 85),
+    "Sunkern": (30, 30, 30, 30, 30, 30),
+    "Sunflora": (75, 75, 55, 105, 85, 30),
+    "Yanma": (65, 65, 45, 75, 45, 95),
+    "Wooper": (55, 45, 45, 25, 25, 15),
+    "Quagsire": (95, 85, 85, 65, 65, 35),
+    "Espeon": (65, 65, 60, 130, 95, 110),
+    "Umbreon": (95, 65, 110, 60, 130, 65),
+    "Murkrow": (60, 85, 42, 85, 42, 91),
+    "Slowking": (95, 75, 80, 100, 110, 30),
+    "Misdreavus": (60, 60, 60, 85, 85, 85),
+    "Unown": (48, 72, 48, 72, 48, 48),
+    "Wobbuffet": (190, 33, 58, 33, 58, 33),
+    "Girafarig": (70, 80, 65, 90, 65, 85),
+    "Pineco": (50, 65, 90, 35, 35, 15),
+    "Forretress": (75, 90, 140, 60, 60, 40),
+    "Dunsparce": (100, 70, 70, 65, 65, 45),
+    "Gligar": (65, 75, 105, 35, 65, 85),
+    "Steelix": (75, 85, 200, 55, 65, 30),
+    "Snubbull": (60, 80, 50, 40, 40, 30),
+    "Granbull": (90, 120, 75, 60, 60, 45),
+    "Qwilfish": (65, 95, 85, 55, 55, 85),
+    "Scizor": (70, 130, 100, 55, 80, 65),
+    "Shuckle": (20, 10, 230, 10, 230, 5),
+    "Heracross": (80, 125, 75, 40, 95, 85),
+    "Sneasel": (55, 95, 55, 35, 75, 115),
+    "Teddiursa": (60, 80, 50, 50, 50, 40),
+    "Ursaring": (90, 130, 75, 75, 75, 55),
+    "Slugma": (40, 40, 40, 70, 40, 20),
+    "Magcargo": (60, 50, 120, 90, 80, 30),
+    "Swinub": (50, 50, 40, 30, 30, 50),
+    "Piloswine": (100, 100, 80, 60, 60, 50),
+    "Corsola": (65, 55, 95, 65, 95, 35),
+    "Remoraid": (35, 65, 35, 65, 35, 65),
+    "Octillery": (75, 105, 75, 105, 75, 45),
+    "Delibird": (45, 55, 45, 65, 45, 75),
+    "Mantine": (85, 40, 70, 80, 140, 70),
+    "Skarmory": (65, 80, 140, 40, 70, 70),
+    "Houndour": (45, 60, 30, 80, 50, 65),
+    "Houndoom": (75, 90, 50, 110, 80, 95),
+    "Kingdra": (75, 95, 95, 95, 95, 85),
+    "Phanpy": (90, 60, 60, 40, 40, 40),
+    "Donphan": (90, 120, 120, 60, 60, 50),
+    "Porygon2": (85, 80, 90, 105, 95, 60),
+    "Stantler": (73, 95, 62, 85, 65, 85),
+    "Smeargle": (55, 20, 35, 20, 45, 75),
+    "Tyrogue": (35, 35, 35, 35, 35, 35),
+    "Hitmontop": (50, 95, 95, 35, 110, 70),
+    "Smoochum": (45, 30, 15, 85, 65, 65),
+    "Elekid": (45, 63, 37, 65, 55, 95),
+    "Magby": (45, 75, 37, 70, 55, 83),
+    "Miltank": (95, 80, 105, 40, 70, 100),
+    "Blissey": (255, 10, 10, 75, 135, 55),
+    "Raikou": (90, 85, 75, 115, 100, 115),
+    "Entei": (115, 115, 85, 90, 75, 100),
+    "Suicune": (100, 75, 115, 90, 115, 85),
+    "Larvitar": (50, 64, 50, 45, 50, 41),
+    "Pupitar": (70, 84, 70, 65, 70, 51),
+    "Tyranitar": (100, 134, 110, 95, 100, 61),
+    "Lugia": (106, 90, 130, 90, 154, 110),
+    "Ho-Oh": (106, 130, 90, 110, 154, 90),
+    "Celebi": (100, 100, 100, 100, 100, 100),
 }
 
-TYPES = {'Abra': ['Psychic'], 'Aerodactyl': ['Rock', 'Flying'], 'Alakazam': ['Psychic'],
- 'Arbok': ['Poison'], 'Arcanine': ['Fire'], 'Articuno': ['Ice', 'Flying'],
- 'Beedrill': ['Bug', 'Poison'], 'Bellsprout': ['Grass', 'Poison'], 'Blastoise': ['Water'],
- 'Bulbasaur': ['Grass', 'Poison'], 'Butterfree': ['Bug', 'Flying'], 'Caterpie': ['Bug'],
- 'Chansey': ['Normal'], 'Charizard': ['Fire', 'Flying'], 'Charmander': ['Fire'],
- 'Charmeleon': ['Fire'], 'Clefable': ['Fairy'], 'Clefairy': ['Fairy'],
- 'Cloyster': ['Water', 'Ice'], 'Cubone': ['Ground'], 'Dewgong': ['Water', 'Ice'],
- 'Diglett': ['Ground'], 'Ditto': ['Normal'], 'Dodrio': ['Normal', 'Flying'],
- 'Doduo': ['Normal', 'Flying'], 'Dragonair': ['Dragon'], 'Dragonite': ['Dragon', 'Flying'],
- 'Dratini': ['Dragon'], 'Drowzee': ['Psychic'], 'Dugtrio': ['Ground'],
- 'Eevee': ['Normal'], 'Ekans': ['Poison'], 'Electabuzz': ['Electric'],
- 'Electrode': ['Electric'], 'Exeggcute': ['Grass', 'Psychic'], 'Exeggutor': ['Grass', 'Psychic'],
- "Farfetch'd": ['Normal', 'Flying'], 'Fearow': ['Normal', 'Flying'], 'Flareon': ['Fire'],
- 'Gastly': ['Ghost', 'Poison'], 'Gengar': ['Ghost', 'Poison'], 'Geodude': ['Rock', 'Ground'],
- 'Gloom': ['Grass', 'Poison'], 'Golbat': ['Poison', 'Flying'], 'Goldeen': ['Water'],
- 'Golduck': ['Water'], 'Golem': ['Rock', 'Ground'], 'Graveler': ['Rock', 'Ground'],
- 'Grimer': ['Poison'], 'Growlithe': ['Fire'], 'Gyarados': ['Water', 'Flying'],
- 'Haunter': ['Ghost', 'Poison'], 'Hitmonchan': ['Fighting'], 'Hitmonlee': ['Fighting'],
- 'Horsea': ['Water'], 'Hypno': ['Psychic'], 'Ivysaur': ['Grass', 'Poison'],
- 'Jigglypuff': ['Normal', 'Fairy'], 'Jolteon': ['Electric'], 'Jynx': ['Ice', 'Psychic'],
- 'Kabuto': ['Rock', 'Water'], 'Kabutops': ['Rock', 'Water'], 'Kadabra': ['Psychic'],
- 'Kakuna': ['Bug', 'Poison'], 'Kangaskhan': ['Normal'], 'Kingler': ['Water'],
- 'Koffing': ['Poison'], 'Krabby': ['Water'], 'Lapras': ['Water', 'Ice'],
- 'Lickitung': ['Normal'], 'Machamp': ['Fighting'], 'Machoke': ['Fighting'],
- 'Machop': ['Fighting'], 'Magikarp': ['Water'], 'Magmar': ['Fire'],
- 'Magnemite': ['Electric', 'Steel'], 'Magneton': ['Electric', 'Steel'], 'Mankey': ['Fighting'],
- 'Marowak': ['Ground'], 'Meowth': ['Normal'], 'Metapod': ['Bug'],
- 'Mew': ['Psychic'], 'Mewtwo': ['Psychic'], 'Moltres': ['Fire', 'Flying'],
- 'Mr. Mime': ['Psychic', 'Fairy'], 'Muk': ['Poison'], 'Nidoking': ['Poison', 'Ground'],
- 'Nidoqueen': ['Poison', 'Ground'], 'Nidoran♀': ['Poison'], 'Nidoran♂': ['Poison'],
- 'Nidorina': ['Poison'], 'Nidorino': ['Poison'], 'Ninetales': ['Fire'],
- 'Oddish': ['Grass', 'Poison'], 'Omanyte': ['Rock', 'Water'], 'Omastar': ['Rock', 'Water'],
- 'Onix': ['Rock', 'Ground'], 'Paras': ['Bug', 'Grass'], 'Parasect': ['Bug', 'Grass'],
- 'Persian': ['Normal'], 'Pidgeot': ['Normal', 'Flying'], 'Pidgeotto': ['Normal', 'Flying'],
- 'Pidgey': ['Normal', 'Flying'], 'Pikachu': ['Electric'], 'Pinsir': ['Bug'],
- 'Poliwag': ['Water'], 'Poliwhirl': ['Water'], 'Poliwrath': ['Water', 'Fighting'],
- 'Ponyta': ['Fire'], 'Porygon': ['Normal'], 'Primeape': ['Fighting'],
- 'Psyduck': ['Water'], 'Raichu': ['Electric'], 'Rapidash': ['Fire'],
- 'Raticate': ['Normal'], 'Rattata': ['Normal'], 'Rhydon': ['Ground', 'Rock'],
- 'Rhyhorn': ['Ground', 'Rock'], 'Sandshrew': ['Ground'], 'Sandslash': ['Ground'],
- 'Scyther': ['Bug', 'Flying'], 'Seadra': ['Water'], 'Seaking': ['Water'],
- 'Seel': ['Water'], 'Shellder': ['Water'], 'Slowbro': ['Water', 'Psychic'],
- 'Slowpoke': ['Water', 'Psychic'], 'Snorlax': ['Normal'], 'Spearow': ['Normal', 'Flying'],
- 'Squirtle': ['Water'], 'Starmie': ['Water', 'Psychic'], 'Staryu': ['Water'],
- 'Tangela': ['Grass'], 'Tauros': ['Normal'], 'Tentacool': ['Water', 'Poison'],
- 'Tentacruel': ['Water', 'Poison'], 'Vaporeon': ['Water'], 'Venomoth': ['Bug', 'Poison'],
- 'Venonat': ['Bug', 'Poison'], 'Venusaur': ['Grass', 'Poison'], 'Victreebel': ['Grass', 'Poison'],
- 'Vileplume': ['Grass', 'Poison'], 'Voltorb': ['Electric'], 'Vulpix': ['Fire'],
- 'Wartortle': ['Water'], 'Weedle': ['Bug', 'Poison'], 'Weepinbell': ['Grass', 'Poison'],
- 'Weezing': ['Poison'], 'Wigglytuff': ['Normal', 'Fairy'], 'Zapdos': ['Electric', 'Flying'],
- 'Zubat': ['Poison', 'Flying'],
- 'Chikorita': ['Grass'], 'Bayleef': ['Grass'], 'Meganium': ['Grass'],
- 'Cyndaquil': ['Fire'], 'Quilava': ['Fire'], 'Typhlosion': ['Fire'],
- 'Totodile': ['Water'], 'Croconaw': ['Water'], 'Feraligatr': ['Water'],
- 'Sentret': ['Normal'], 'Furret': ['Normal'], 'Hoothoot': ['Normal', 'Flying'],
- 'Noctowl': ['Normal', 'Flying'], 'Ledyba': ['Bug', 'Flying'], 'Ledian': ['Bug', 'Flying'],
- 'Spinarak': ['Bug', 'Poison'], 'Ariados': ['Bug', 'Poison'], 'Crobat': ['Poison', 'Flying'],
- 'Chinchou': ['Water', 'Electric'], 'Lanturn': ['Water', 'Electric'], 'Pichu': ['Electric'],
- 'Cleffa': ['Fairy'], 'Igglybuff': ['Normal', 'Fairy'], 'Togepi': ['Fairy'],
- 'Togetic': ['Fairy', 'Flying'], 'Natu': ['Psychic', 'Flying'], 'Xatu': ['Psychic', 'Flying'],
- 'Mareep': ['Electric'], 'Flaaffy': ['Electric'], 'Ampharos': ['Electric'],
- 'Bellossom': ['Grass'], 'Marill': ['Water', 'Fairy'], 'Azumarill': ['Water', 'Fairy'],
- 'Sudowoodo': ['Rock'], 'Politoed': ['Water'], 'Hoppip': ['Grass', 'Flying'],
- 'Skiploom': ['Grass', 'Flying'], 'Jumpluff': ['Grass', 'Flying'], 'Aipom': ['Normal'],
- 'Sunkern': ['Grass'], 'Sunflora': ['Grass'], 'Yanma': ['Bug', 'Flying'],
- 'Wooper': ['Water', 'Ground'], 'Quagsire': ['Water', 'Ground'], 'Espeon': ['Psychic'],
- 'Umbreon': ['Dark'], 'Murkrow': ['Dark', 'Flying'], 'Slowking': ['Water', 'Psychic'],
- 'Misdreavus': ['Ghost'], 'Unown': ['Psychic'], 'Wobbuffet': ['Psychic'],
- 'Girafarig': ['Normal', 'Psychic'], 'Pineco': ['Bug'], 'Forretress': ['Bug', 'Steel'],
- 'Dunsparce': ['Normal'], 'Gligar': ['Ground', 'Flying'], 'Steelix': ['Steel', 'Ground'],
- 'Snubbull': ['Fairy'], 'Granbull': ['Fairy'], 'Qwilfish': ['Water', 'Poison'],
- 'Scizor': ['Bug', 'Steel'], 'Shuckle': ['Bug', 'Rock'], 'Heracross': ['Bug', 'Fighting'],
- 'Sneasel': ['Dark', 'Ice'], 'Teddiursa': ['Normal'], 'Ursaring': ['Normal'],
- 'Slugma': ['Fire'], 'Magcargo': ['Fire', 'Rock'], 'Swinub': ['Ice', 'Ground'],
- 'Piloswine': ['Ice', 'Ground'], 'Corsola': ['Water', 'Rock'], 'Remoraid': ['Water'],
- 'Octillery': ['Water'], 'Delibird': ['Ice', 'Flying'], 'Mantine': ['Water', 'Flying'],
- 'Skarmory': ['Steel', 'Flying'], 'Houndour': ['Dark', 'Fire'], 'Houndoom': ['Dark', 'Fire'],
- 'Kingdra': ['Water', 'Dragon'], 'Phanpy': ['Ground'], 'Donphan': ['Ground'],
- 'Porygon2': ['Normal'], 'Stantler': ['Normal'], 'Smeargle': ['Normal'],
- 'Tyrogue': ['Fighting'], 'Hitmontop': ['Fighting'], 'Smoochum': ['Ice', 'Psychic'],
- 'Elekid': ['Electric'], 'Magby': ['Fire'], 'Miltank': ['Normal'],
- 'Blissey': ['Normal'], 'Raikou': ['Electric'], 'Entei': ['Fire'],
- 'Suicune': ['Water'], 'Larvitar': ['Rock', 'Ground'], 'Pupitar': ['Rock', 'Ground'],
- 'Tyranitar': ['Rock', 'Dark'], 'Lugia': ['Psychic', 'Flying'], 'Ho-Oh': ['Fire', 'Flying'],
- 'Celebi': ['Psychic', 'Grass']}
+EVO_MAP = {
+    'Abra': 'Kadabra', 'Bellsprout': 'Weepinbell', 'Bulbasaur': 'Ivysaur',
+    'Caterpie': 'Metapod', 'Charmander': 'Charmeleon', 'Cubone': 'Marowak',
+    'Diglett': 'Dugtrio', 'Doduo': 'Dodrio', 'Dratini': 'Dragonair',
+    'Drowzee': 'Hypno', 'Ekans': 'Arbok', 'Exeggcute': 'Exeggutor',
+    'Gastly': 'Haunter', 'Geodude': 'Graveler', 'Goldeen': 'Seaking',
+    'Grimer': 'Muk', 'Growlithe': 'Arcanine', 'Horsea': 'Seadra',
+    'Koffing': 'Weezing', 'Krabby': 'Kingler', 'Machop': 'Machoke',
+    'Magikarp': 'Gyarados', 'Magnemite': 'Magneton', 'Mankey': 'Primeape',
+    'Meowth': 'Persian', 'Nidoran♀': 'Nidorina', 'Nidoran♂': 'Nidorino',
+    'Oddish': 'Gloom', 'Paras': 'Parasect', 'Pidgey': 'Pidgeotto',
+    'Poliwag': 'Poliwhirl', 'Ponyta': 'Rapidash', 'Psyduck': 'Golduck',
+    'Rattata': 'Raticate', 'Rhyhorn': 'Rhydon', 'Sandshrew': 'Sandslash',
+    'Seel': 'Dewgong', 'Shellder': 'Cloyster', 'Slowpoke': 'Slowbro',
+    'Spearow': 'Fearow', 'Squirtle': 'Wartortle', 'Staryu': 'Starmie',
+    'Tentacool': 'Tentacruel', 'Voltorb': 'Electrode', 'Zubat': 'Golbat',
+    # Gen 2 first stages (add more as needed)
+    'Chikorita': 'Bayleef', 'Cyndaquil': 'Quilava', 'Totodile': 'Croconaw',
+    'Sentret': 'Furret', 'Hoothoot': 'Noctowl', 'Ledyba': 'Ledian',
+    'Spinarak': 'Ariados', 'Chinchou': 'Lanturn', 'Mareep': 'Flaaffy',
+    'Hoppip': 'Skiploom', 'Wooper': 'Quagsire', 'Larvitar': 'Pupitar',
+}
+
+STONE_EVOLUTIONS = {
+    'Vulpix': 'Ninetales', 'Growlithe': 'Arcanine', 'Oddish': 'Vileplume',
+    'Poliwag': 'Poliwrath', 'Shellder': 'Cloyster', 'Staryu': 'Starmie',
+    'Exeggcute': 'Exeggutor', 'Pikachu': 'Raichu', 'Clefairy': 'Clefable',
+    'Jigglypuff': 'Wigglytuff', 'Nidorina': 'Nidoqueen', 'Nidorino': 'Nidoking',
+    'Eevee': None,  # handled specially
+    # Gen 2 stones
+    'Togepi': 'Togetic', 'Marill': 'Azumarill',
+}
+
+EEVEE_FORMS = {
+    'vaporeon': 'Vaporeon', 'jolteon': 'Jolteon', 'flareon': 'Flareon',
+    'espeon': 'Espeon', 'umbreon': 'Umbreon',
+}
+
+SHINY_CHANCE = 0.002
+CHARM_SHINY_CHANCE = 0.05
+
+STARTERS = ['Bulbasaur', 'Charmander', 'Squirtle', 'Chikorita', 'Cyndaquil', 'Totodile']
 
 NAME_TO_DEX = {name: i + 1 for i, name in enumerate(POKEMON)}
 
-SHINY_CHANCE = 0.01
-CHARM_SHINY_CHANCE = 0.05
-
 DEFAULT_SPAWN_CHANNELS = {
-    1568206877286735872: {"min": 5, "max": 45},
-    1540133768730509352: {"min": 30, "max": 120},
+    # Add your channel IDs here if needed
 }
-
-ALIASES = {
-    "nidoran f": "nidoran♀", "nidoran female": "nidoran♀", "nidoranf": "nidoran♀",
-    "nidoran-f": "nidoran♀", "nidoran m": "nidoran♂", "nidoran male": "nidoran♂",
-    "nidoranm": "nidoran♂", "nidoran-m": "nidoran♂", "farfetchd": "farfetch'd",
-    "farfetched": "farfetch'd", "mr mime": "mr. mime", "mr.mime": "mr. mime",
-    "mrmime": "mr. mime",
-}
-
-
-def get_weighted_pokemon():
-    weights = [RARITY.get(name, RARITY["default"]) for name in POKEMON]
-    dex = random.choices(range(1, len(POKEMON) + 1), weights=weights, k=1)[0]
-    return dex, POKEMON[dex - 1]
-
-
-def get_sprite(dex_num, shiny=False):
-    base = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon"
-    if shiny:
-        return f"{base}/shiny/{dex_num}.png"
-    return f"{base}/{dex_num}.png"
-
 
 def resolve_query(text):
-    key = " ".join(text.strip().lower().split())
-    return ALIASES.get(key, key)
-
+    if not text:
+        return ""
+    return " ".join(text.strip().lower().split())
 
 def canonical_species(text):
     key = resolve_query(text)
@@ -265,7 +388,6 @@ def canonical_species(text):
         if name.lower() == key:
             return name
     return None
-
 
 def find_owned(user, query):
     key = resolve_query(query)
@@ -278,57 +400,14 @@ def find_owned(user, query):
             return mon
     return None
 
-
 def mon_level(user, mon):
     own = mon.get("level")
     if isinstance(own, int) and own >= 1:
         return own
     return user.get("levels", {}).get(mon["name"], 1)
 
-
-def apply_evolution(user, mon, new_name):
-    old = mon["name"]
-    old_dex = mon.get("dex")
-    if old_dex:
-        note_dex(user, old_dex)
-    level = mon_level(user, mon)
-    mon["name"] = new_name
-    mon["dex"] = NAME_TO_DEX[new_name]
-    mon["level"] = level
-    note_dex(user, mon["dex"])
-    levels = user.setdefault("levels", {})
-    levels[new_name] = max(levels.get(new_name, 1), level)
-    return old
-
-
-def xp_for_level(level):
-    return 50 + (level * 20)
-
-
-def add_xp(user, mon, amount):
-    if not mon:
-        return False, None
-    mon.setdefault("xp", 0)
-    mon["xp"] += amount
-    leveled = False
-    evolved_to = None
-    while mon["xp"] >= xp_for_level(mon_level(user, mon)):
-        mon["xp"] -= xp_for_level(mon_level(user, mon))
-        new_level = mon_level(user, mon) + 1
-        mon["level"] = new_level
-        remember_species_level(user, mon["name"], new_level)
-        leveled = True
-        if new_level >= 25 and evolved_to is None:
-            evo = EVO_MAP.get(mon["name"]) or STONE_EVOLUTIONS.get(mon["name"])
-            if evo and evo != mon["name"]:
-                apply_evolution(user, mon, evo)
-                evolved_to = evo
-    return leveled, evolved_to
-
-
 def set_grinder(user, mon):
     user["grinder"] = mon.get("id") if mon else None
-
 
 def get_grinder(user):
     gid = user.get("grinder")
@@ -339,15 +418,14 @@ def get_grinder(user):
             return mon
     return None
 
-
 def catch_coins(name, shiny):
     coins = 10 if name in RARE_POKEMON else 5
     if shiny:
         coins *= 2
     return coins
 
-
 def new_mon(name, dex, shiny, level=1, starter=False, caught_at=None):
+    stats = BASE_STATS.get(name, (50, 50, 50, 50, 50, 50))
     mon = {
         "id": uuid.uuid4().hex,
         "name": name,
@@ -356,16 +434,22 @@ def new_mon(name, dex, shiny, level=1, starter=False, caught_at=None):
         "level": level,
         "shiny": shiny,
         "nickname": None,
+        "stats": {
+            "hp": stats[0],
+            "atk": stats[1],
+            "def": stats[2],
+            "spa": stats[3],
+            "spd": stats[4],
+            "spe": stats[5],
+        },
     }
     if starter:
         mon["starter"] = True
     return mon
 
-
 def remember_species_level(user, name, level):
     levels = user.setdefault("levels", {})
     levels[name] = max(levels.get(name, 1), level)
-
 
 def note_dex(user, dex):
     if dex is None:
@@ -377,7 +461,6 @@ def note_dex(user, dex):
     dexes = user.setdefault("dex", [])
     if dex not in dexes:
         dexes.append(dex)
-
 
 def caught_dex_ids(user):
     found = set()
@@ -394,7 +477,6 @@ def caught_dex_ids(user):
                 continue
     return found
 
-
 def apply_shiny_charm(user, shiny, roll=None):
     if not user.get("shiny_charm"):
         return bool(shiny)
@@ -403,7 +485,6 @@ def apply_shiny_charm(user, shiny, roll=None):
     user["shiny_charm"] = False
     chance = random.random() if roll is None else roll
     return chance < CHARM_SHINY_CHANCE
-
 
 def stone_target(user, text):
     text = " ".join(text.strip().split())
@@ -418,12 +499,11 @@ def stone_target(user, text):
     if mon is None:
         return None, None, f"You don't have a {text}."
     if mon["name"] == "Eevee":
-        return mon, None, "Eevee needs a form: `!stone eevee vaporeon`, `jolteon`, or `flareon`."
+        return mon, None, "Eevee needs a form: `!stone eevee vaporeon`, `jolteon`, `flareon`, `espeon`, or `umbreon`."
     new_name = STONE_EVOLUTIONS.get(mon["name"])
     if not new_name:
         return mon, None, f"**{mon['name']}** can't evolve with a stone."
     return mon, new_name, None
-
 
 def same_mon(mon, snap):
     if not mon or not snap:
@@ -431,7 +511,6 @@ def same_mon(mon, snap):
     if snap.get("id") and mon.get("id"):
         return mon["id"] == snap["id"]
     return mon.get("caught_at") == snap.get("caught_at") and mon.get("name") == snap.get("name")
-
 
 def grant_catch(user, name, dex, shiny):
     mon = new_mon(name, dex, shiny)
@@ -445,11 +524,9 @@ def grant_catch(user, name, dex, shiny):
     user["caught"] = user.get("caught", len(user["pokemon"]) - 1) + 1
     return mon, coins
 
-
 def record_spawn(name):
     stats = data.setdefault("spawn_stats", {})
     stats[name] = stats.get(name, 0) + 1
-
 
 def default_data_path():
     env = os.getenv("DATA_PATH")
@@ -466,7 +543,6 @@ def default_data_path():
     except OSError:
         return str(Path(__file__).resolve().parent.parent / "pokelarp_data.json")
 
-
 DATA_PATH = default_data_path()
 
 data = {
@@ -478,7 +554,6 @@ data = {
     "late_catches": {},
     "spawn_stats": {},
 }
-
 
 def _empty():
     return {
@@ -492,13 +567,11 @@ def _empty():
         "spawn_channels_seeded": False,
     }
 
-
 def parse_dt(value):
     dt = datetime.fromisoformat(value)
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt
-
 
 def load():
     global data
@@ -530,10 +603,10 @@ def load():
     seeded = _seed_channels(save_now=False)
     migrated = _migrate_last_spawns()
     migrated_users = _migrate_users()
-    if seeded or migrated or legacy or migrated_users:
+    migrated_stats = _migrate_stats()
+    if seeded or migrated or legacy or migrated_users or migrated_stats:
         save()
     return data
-
 
 def save():
     directory = os.path.dirname(DATA_PATH)
@@ -546,7 +619,6 @@ def save():
         os.fsync(handle.fileno())
     os.replace(tmp, DATA_PATH)
 
-
 def _seed_channels(save_now=True):
     if data.get("spawn_channels_seeded"):
         return False
@@ -558,7 +630,6 @@ def _seed_channels(save_now=True):
     if save_now:
         save()
     return True
-
 
 def _migrate_users():
     changed = False
@@ -622,6 +693,27 @@ def _migrate_users():
                     break
     return changed
 
+def _migrate_stats():
+    changed = False
+    for user in data.get("users", {}).values():
+        if not isinstance(user, dict):
+            continue
+        for mon in user.get("pokemon", []):
+            if not isinstance(mon, dict):
+                continue
+            if "stats" in mon:
+                continue
+            stats = BASE_STATS.get(mon.get("name"), (50, 50, 50, 50, 50, 50))
+            mon["stats"] = {
+                "hp": stats[0],
+                "atk": stats[1],
+                "def": stats[2],
+                "spa": stats[3],
+                "spd": stats[4],
+                "spe": stats[5],
+            }
+            changed = True
+    return changed
 
 def _migrate_last_spawns():
     now = datetime.now(timezone.utc)
@@ -629,7 +721,7 @@ def _migrate_last_spawns():
     for key, value in list(data.items()):
         if not isinstance(key, str) or not key.startswith("last_spawn_"):
             continue
-        channel_id = key[len("last_spawn_") :]
+        channel_id = key[len("last_spawn_"):]
         data.setdefault("next_spawn", {})
         if channel_id in data["next_spawn"]:
             continue
@@ -643,7 +735,6 @@ def _migrate_last_spawns():
         migrated = True
     return migrated
 
-
 def spawn_channel_map():
     result = {}
     for key, rates in data.get("spawn_channels", {}).items():
@@ -656,7 +747,6 @@ def spawn_channel_map():
         result[channel_id] = {"min": min_m, "max": max(max_m, min_m)}
     return result
 
-
 def set_spawn_rate(channel_id, min_minutes, max_minutes):
     data.setdefault("spawn_channels", {})[str(channel_id)] = {
         "min": min_minutes,
@@ -664,13 +754,11 @@ def set_spawn_rate(channel_id, min_minutes, max_minutes):
     }
     save()
 
-
 def remove_spawn_channel(channel_id):
     data.get("spawn_channels", {}).pop(str(channel_id), None)
     data.get("spawns", {}).pop(str(channel_id), None)
     data.get("next_spawn", {}).pop(str(channel_id), None)
     save()
-
 
 def ensure_user(user_id):
     user_id = str(user_id)
@@ -695,7 +783,6 @@ def ensure_user(user_id):
     user.setdefault("dex", [])
     return user
 
-
 def blank_user():
     return {
         "pokemon": [],
@@ -706,13 +793,11 @@ def blank_user():
         "inventory": {},
     }
 
-
 def pop_pokemon(user, pred):
     for index, mon in enumerate(user.get("pokemon", [])):
         if pred(mon):
             return user["pokemon"].pop(index)
     return None
-
 
 def cooldown_remaining(iso_value, hours):
     if not iso_value:
@@ -723,7 +808,6 @@ def cooldown_remaining(iso_value, hours):
         return None
     return ready_at - now
 
-
 def format_wait(delta):
     total = int(delta.total_seconds())
     hours, rem = divmod(total, 3600)
@@ -733,7 +817,6 @@ def format_wait(delta):
     if hours:
         return f"{hours}h"
     return f"{max(minutes, 1)}m"
-
 
 def set_late_catch(channel_id, pokemon, when=None):
     when = when or datetime.now(timezone.utc)
@@ -746,7 +829,6 @@ def set_late_catch(channel_id, pokemon, when=None):
         "at": when.isoformat(),
     }
 
-
 def get_late_catch(channel_id):
     entry = data.get("late_catches", {}).get(str(channel_id))
     if not entry:
@@ -756,7 +838,6 @@ def get_late_catch(channel_id):
     except (KeyError, ValueError):
         return None
     return entry["pokemon"], at
-
 
 def mon_offered(mon):
     mid = mon.get("id")
@@ -773,10 +854,8 @@ def mon_offered(mon):
                     return True
     return False
 
-
 def schedule_next_spawn(channel_id, when):
     data.setdefault("next_spawn", {})[str(channel_id)] = when.isoformat()
-
 
 def next_spawn_at(channel_id):
     raw = data.get("next_spawn", {}).get(str(channel_id))
