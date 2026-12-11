@@ -72,7 +72,6 @@ RARITY = {
 RARE_POKEMON = {'Snorlax', 'Dratini', 'Zapdos', 'Mew', 'Mewtwo', 'Articuno', 'Lapras', 'Moltres',
                 'Raikou', 'Entei', 'Suicune', 'Lugia', 'Ho-Oh', 'Celebi', 'Larvitar', 'Tyranitar'}
 
-# Base stats (HP, Atk, Def, SpA, SpD, Spe) — Gen 1 + Gen 2
 BASE_STATS = {
     "Bulbasaur": (45, 49, 49, 65, 65, 45),
     "Ivysaur": (60, 62, 63, 80, 80, 60),
@@ -344,7 +343,6 @@ EVO_MAP = {
     'Seel': 'Dewgong', 'Shellder': 'Cloyster', 'Slowpoke': 'Slowbro',
     'Spearow': 'Fearow', 'Squirtle': 'Wartortle', 'Staryu': 'Starmie',
     'Tentacool': 'Tentacruel', 'Voltorb': 'Electrode', 'Zubat': 'Golbat',
-    # Gen 2 first stages (add more as needed)
     'Chikorita': 'Bayleef', 'Cyndaquil': 'Quilava', 'Totodile': 'Croconaw',
     'Sentret': 'Furret', 'Hoothoot': 'Noctowl', 'Ledyba': 'Ledian',
     'Spinarak': 'Ariados', 'Chinchou': 'Lanturn', 'Mareep': 'Flaaffy',
@@ -356,8 +354,6 @@ STONE_EVOLUTIONS = {
     'Poliwag': 'Poliwrath', 'Shellder': 'Cloyster', 'Staryu': 'Starmie',
     'Exeggcute': 'Exeggutor', 'Pikachu': 'Raichu', 'Clefairy': 'Clefable',
     'Jigglypuff': 'Wigglytuff', 'Nidorina': 'Nidoqueen', 'Nidorino': 'Nidoking',
-    'Eevee': None,  # handled specially
-    # Gen 2 stones
     'Togepi': 'Togetic', 'Marill': 'Azumarill',
 }
 
@@ -368,14 +364,11 @@ EEVEE_FORMS = {
 
 SHINY_CHANCE = 0.002
 CHARM_SHINY_CHANCE = 0.05
-
 STARTERS = ['Bulbasaur', 'Charmander', 'Squirtle', 'Chikorita', 'Cyndaquil', 'Totodile']
 
 NAME_TO_DEX = {name: i + 1 for i, name in enumerate(POKEMON)}
 
-DEFAULT_SPAWN_CHANNELS = {
-    # Add your channel IDs here if needed
-}
+DEFAULT_SPAWN_CHANNELS = {}
 
 def resolve_query(text):
     if not text:
@@ -446,6 +439,23 @@ def new_mon(name, dex, shiny, level=1, starter=False, caught_at=None):
     if starter:
         mon["starter"] = True
     return mon
+
+def apply_evolution(user, mon, new_name):
+    old_name = mon["name"]
+    mon["name"] = new_name
+    mon["dex"] = NAME_TO_DEX.get(new_name, mon.get("dex"))
+    stats = BASE_STATS.get(new_name, (50, 50, 50, 50, 50, 50))
+    mon["stats"] = {
+        "hp": stats[0],
+        "atk": stats[1],
+        "def": stats[2],
+        "spa": stats[3],
+        "spd": stats[4],
+        "spe": stats[5],
+    }
+    remember_species_level(user, new_name, mon.get("level", 1))
+    note_dex(user, mon["dex"])
+    return old_name
 
 def remember_species_level(user, name, level):
     levels = user.setdefault("levels", {})
@@ -665,7 +675,6 @@ def _migrate_users():
             dex = mon.get("dex")
             if dex is None and mon.get("name") in NAME_TO_DEX:
                 mon["dex"] = NAME_TO_DEX[mon["name"]]
-                dex = mon["dex"]
                 changed = True
             try:
                 number = int(dex) if dex is not None else None
@@ -699,9 +708,7 @@ def _migrate_stats():
         if not isinstance(user, dict):
             continue
         for mon in user.get("pokemon", []):
-            if not isinstance(mon, dict):
-                continue
-            if "stats" in mon:
+            if not isinstance(mon, dict) or "stats" in mon:
                 continue
             stats = BASE_STATS.get(mon.get("name"), (50, 50, 50, 50, 50, 50))
             mon["stats"] = {
