@@ -84,8 +84,52 @@ class Misc(commands.Cog):
         lines.sort(key=lambda x: int(x.split("×")[1].split()[0]) if "×" in x else 0, reverse=True)
         await self._paginate(ctx, f"{ctx.author.display_name}'s Duplicates", lines)
 
-    @commands.command()
-    async def missing(self, ctx, gen: str = None):
+    async def _paginate_missing(self, ctx, title, missing_names):
+        if not missing_names:
+            await ctx.send(f"You have every Pokémon in this gen!")
+            return
+        per_page = 20
+        pages = [missing_names[i:i + per_page] for i in range(0, len(missing_names), per_page)]
+        page = 0
+
+        def make_embed(p):
+            desc = "\n".join(f"• {name}" for name in pages[p])
+            embed = discord.Embed(
+                title=f"{title} ({p + 1}/{len(pages)})",
+                description=desc,
+                color=0xFF69B4,
+            )
+            embed.set_footer(text=f"{len(missing_names)} missing")
+            return embed
+
+        msg = await ctx.send(embed=make_embed(page))
+        if len(pages) == 1:
+            return
+        await msg.add_reaction(LEFT_EMOJI)
+        await msg.add_reaction(RIGHT_EMOJI)
+
+        def check(reaction, user):
+            return reaction.message.id == msg.id and str(reaction.emoji) in (LEFT_EMOJI, RIGHT_EMOJI) and not user.bot
+
+        while True:
+            try:
+                reaction, user = await self.bot.wait_for("reaction_add", timeout=120, check=check)
+            except TimeoutError:
+                break
+            if str(reaction.emoji) == RIGHT_EMOJI:
+                if page < len(pages) - 1:
+                    page += 1
+            else:
+                if page > 0:
+                    page -= 1
+            await msg.edit(embed=make_embed(page))
+            try:
+                await msg.remove_reaction(reaction, user)
+            except discord.HTTPException:
+                pass
+
+    @commands.command(name="missing1")
+    async def missing1(self, ctx):
         user = storage.data.get("users", {}).get(str(ctx.author.id))
         caught = set()
         if user:
@@ -98,29 +142,25 @@ class Misc(commands.Cog):
                 if mon.get("dex"):
                     caught.add(int(mon["dex"]))
 
-        gen = (gen or "").lower().replace(" ", "")
-        if gen in ("1", "gen1", "kanto"):
-            start, end, label = 1, 151, "Gen 1"
-        elif gen in ("2", "gen2", "johto"):
-            start, end, label = 152, 251, "Gen 2"
-        else:
-            start, end, label = 1, 251, "All"
+        missing = [POKEMON[i - 1] for i in range(1, 152) if i not in caught]
+        await self._paginate_missing(ctx, f"{ctx.author.display_name}'s Missing Gen 1", missing)
 
-        missing = [i for i in range(start, end + 1) if i not in caught]
-        if not missing:
-            await ctx.send(f"You have every Pokémon in {label}!")
-            return
+    @commands.command(name="missing2")
+    async def missing2(self, ctx):
+        user = storage.data.get("users", {}).get(str(ctx.author.id))
+        caught = set()
+        if user:
+            for raw in user.get("dex", []):
+                try:
+                    caught.add(int(raw))
+                except (TypeError, ValueError):
+                    continue
+            for mon in user.get("pokemon", []):
+                if mon.get("dex"):
+                    caught.add(int(mon["dex"]))
 
-        names = [POKEMON[i - 1] for i in missing[:30]]
-        desc = ", ".join(names)
-        if len(missing) > 30:
-            desc += f"\n…and {len(missing) - 30} more"
-        embed = discord.Embed(
-            title=f"Missing {label} ({len(missing)})",
-            description=desc,
-            color=0xFF69B4
-        )
-        await ctx.send(embed=embed)
+        missing = [POKEMON[i - 1] for i in range(152, 252) if i not in caught]
+        await self._paginate_missing(ctx, f"{ctx.author.display_name}'s Missing Gen 2", missing)
 
     @commands.command(name="donate")
     async def donate(self, ctx, member: discord.Member = None, amount: int = None):
