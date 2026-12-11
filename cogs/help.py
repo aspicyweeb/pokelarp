@@ -17,50 +17,52 @@ class Help(commands.Cog):
                 "`!starter` — pick your starter (once)\n"
                 "`!ball` — copy of the last catch here, within 5 min\n"
                 "`!greatball` — same, within 15 min\n"
-                "`Master Ball` — required to catch legendaries (buy from shop)"
+                "`!lure` — spawn one now (buy a Lure)\n"
+                "`!lure fire` — spawn that type (buy a Type Lure)\n"
+                "Master Ball — only one person can catch a legendary (500 coins)"
             ),
             inline=False,
         )
         embed.add_field(
             name="Your Pokémon",
             value=(
-                "`!bag` — see your Pokémon + coins\n"
-                "`!bag shinies` / `!bag Fire` — filters\n"
+                "`!bag` — your Pokémon and coins\n"
+                "`!bag shinies` / `!bag items` / `!bag Fire`\n"
                 "`!info <name>` — details on one\n"
-                "`!nickname <pokemon> <name>` — rename\n"
                 "`!release <pokemon>` — release one for 2 coins\n"
-                "`!release <amount> <pokemon>` — release that many for 2 coins each\n"
+                "`!release <amount> <pokemon>` — release that many\n"
                 "`!release all <pokemon>` — release all of that Pokémon\n"
                 "`!release all` — release everything\n"
-                "`!dupes` — list your duplicates\n"
-                "`!missing` / `!missing1` / `!missing2` — missing Pokémon\n"
-                "`!dex gen 1` / `!dex gen 2` — Pokédex progress\n"
-                "`!evolve <pokemon>` — free evolve, once a day (first stage)\n"
-                "`!grind <pokemon>` — set your grinder\n"
-                "`!level` — check your grinder’s level"
+                "`!dupes` — list duplicates\n"
+                "`!missing` / `!missing1` / `!missing2`\n"
+                "`!dex` / `!dex gen 1` / `!dex gen 2`\n"
+                "`!evolve <pokemon>` — level evolution, including stage 2, once a day\n"
+                "`!grind <pokemon>` — set your grinder (`!grind clear` to stop)\n"
+                "`!level` — your grinder's level\n"
+                "`!me` — your profile"
             ),
             inline=False,
         )
         embed.add_field(
             name="Daily & Shop",
             value=(
-                "`!daily` — claim 25 coins (every 24h)\n"
-                "`!shop` — see items\n"
-                "`!buy ball|greatball|candy|stone|charm|masterball`\n"
-                "`!candy <pokemon>` — level up one\n"
-                "`!stone <pokemon>` — evolve, including second stage\n"
-                "`!charm` — next catch has a 5% shiny chance"
+                "`!daily` — 25 coins, every 24h\n"
+                "`!balance` — your coins\n"
+                "`!shop` — item list\n"
+                "`!buy ball|greatball|lure|typelure|candy|stone|charm|masterball`\n"
+                "`!candy <pokemon>` — +5 levels, evolves at 25\n"
+                "`!stone <pokemon>` — stone, trade, or friendship evolution\n"
+                "`!charm` — next 10 catches are 5% shiny"
             ),
             inline=False,
         )
         embed.add_field(
-            name="Social & Coins",
+            name="Social",
             value=(
                 "`!gift @user <pokemon>` — give a Pokémon\n"
-                "`!trade @user` — start a trade, then `!offer` / `!confirm`\n"
+                "`!trade @user` — then `!offer`, `!confirm`, `!cancel`\n"
                 "`!donate @user <amount>` — give coins\n"
                 "`!request @user <amount>` — ask for coins\n"
-                "`!me` — your profile\n"
                 "`!leaderboard` — top catchers"
             ),
             inline=False,
@@ -68,9 +70,12 @@ class Help(commands.Cog):
         embed.add_field(
             name="Admin",
             value=(
-                "`!spawn` — force a normal spawn\n"
-                "`!legendary` — force a test legendary spawn\n"
-                "`!legendarystart` — start the weekly legendary cycle"
+                "`!spawn` — force a normal spawn here\n"
+                "`!spawnrate <min> <max>` — set this channel (`!spawnrate off` removes it)\n"
+                "`!legendary` — test legendary, not kept, no Master Ball used\n"
+                "`!legendarystart` — start the weekly legendary\n"
+                "`!give 500` or `!give 5 stone` — give yourself coins or items\n"
+                "`!checkdaily` — last daily and last evolve"
             ),
             inline=False,
         )
