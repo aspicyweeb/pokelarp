@@ -42,6 +42,7 @@ bot = commands.Bot(command_prefix="!", intents=intents, help_command=None, case_
 
 _missing_channels = set()
 _booted = False
+_legendary_task_started = False
 
 LEGENDARIES = ["Mew", "Mewtwo", "Articuno", "Zapdos", "Moltres", "Raikou", "Entei", "Suicune", "Lugia", "Ho-Oh", "Celebi"]
 
@@ -50,15 +51,24 @@ async def announce_spawn(channel, spawn):
     name = spawn["name"]
     shiny = spawn.get("shiny", False)
     legendary = spawn.get("legendary", False)
+    test = spawn.get("test", False)
 
     if legendary:
         title = f"✨ A legendary {name} appeared!"
-        description = (
-            "**Weekly Legendary!**\n"
-            "Only one person can catch this.\n"
-            "You need a **Master Ball** (500 coins in the shop).\n"
-            "Type **catch** if you have one."
-        )
+        if test:
+            description = (
+                "**TEST Legendary!**\n"
+                "This is only a test. Catching it will **not** give you the Pokémon\n"
+                "and will **not** use a Master Ball.\n"
+                "Type **catch** to test."
+            )
+        else:
+            description = (
+                "**Weekly Legendary!**\n"
+                "Only one person can catch this.\n"
+                "You need a **Master Ball** (500 coins in the shop).\n"
+                "Type **catch** if you have one."
+            )
         color = 0xFFD700
     else:
         title = f"✨ A wild shiny {name} appeared!" if shiny else f"A wild {name} appeared!"
@@ -74,6 +84,8 @@ async def announce_spawn(channel, spawn):
         footer += " • SHINY"
     if legendary:
         footer += " • LEGENDARY"
+    if test:
+        footer += " • TEST"
     embed.set_footer(text=footer)
     message = await channel.send(embed=embed)
     spawn["message_id"] = message.id
@@ -141,7 +153,7 @@ def create_spawn(channel_id, now=None):
     return spawn
 
 
-def create_legendary_spawn(channel_id, now=None):
+def create_legendary_spawn(channel_id, now=None, test=False):
     now = now or datetime.now(timezone.utc)
     name = random.choice(LEGENDARIES)
     dex = storage.NAME_TO_DEX[name]
@@ -153,11 +165,39 @@ def create_legendary_spawn(channel_id, now=None):
         "spawned_at": now.isoformat(),
         "channel_id": channel_id,
         "legendary": True,
+        "test": test,
     }
     storage.data.setdefault("spawns", {})[str(channel_id)] = spawn
     storage.record_spawn(name)
     storage.save()
     return spawn
+
+
+def next_weekly_legendary_time():
+    start = storage.data.get("legendary_start")
+    if not start:
+        return None
+    start_dt = storage.parse_dt(start)
+    now = datetime.now(timezone.utc)
+    weeks = int((now - start_dt).total_seconds() // (7 * 24 * 3600))
+    next_time = start_dt + timedelta(weeks=weeks + 1)
+    if next_time <= now:
+        next_time += timedelta(weeks=1)
+    return next_time
+
+
+async def run_weekly_legendary():
+    channels = list(storage.spawn_channel_map().keys())
+    if not channels:
+        return
+    channel_id = random.choice(channels)
+    channel = await visible_channel(channel_id)
+    if not channel:
+        return
+    if str(channel_id) in storage.data.get("spawns", {}):
+        return
+    spawn = create_legendary_spawn(channel_id, test=False)
+    await announce_spawn(channel, spawn)
 
 
 async def load_cogs():
@@ -176,7 +216,7 @@ async def load_cogs():
 
 @bot.event
 async def on_ready():
-    global _booted
+    global _booted, _legendary_task_started
     print(f"Pokelarp is online as {bot.user}")
     print(f"Saving data to {storage.DATA_PATH}")
     await load_cogs()
@@ -199,12 +239,29 @@ async def on_ready():
                 print(f"Could not reannounce spawn in {channel_id}: {exc}")
     if not spawn_loop.is_running():
         spawn_loop.start()
+    if not _legendary_task_started:
+        _legendary_task_started = True
+        legendary_loop.start()
 
 
 @tasks.loop(minutes=1)
 async def spawn_loop():
     try:
         await spawn_due_channels()
+    except Exception:
+        traceback.print_exc()
+
+
+@tasks.loop(hours=1)
+async def legendary_loop():
+    try:
+        nxt = next_weekly_legendary_time()
+        if not nxt:
+            return
+        if datetime.now(timezone.utc) >= nxt:
+            await run_weekly_legendary()
+            storage.data["legendary_start"] = nxt.isoformat()
+            storage.save()
     except Exception:
         traceback.print_exc()
 
@@ -240,7 +297,9 @@ async def handle_catch(channel, author, spawn_channel_id, spawn):
         )
         return
 
-    if spawn.get("legendary"):
+    is_test = spawn.get("test", False)
+
+    if spawn.get("legendary") and not is_test:
         if not user.get("inventory", {}).get("masterball", 0):
             await channel.send("You need a **Master Ball** to catch this legendary!")
             return
@@ -259,6 +318,20 @@ async def handle_catch(channel, author, spawn_channel_id, spawn):
     secs = round(seconds % 60, 1)
 
     storage.data.get("spawns", {}).pop(str(spawn_channel_id), None)
+
+    if is_test:
+        storage.save()
+        embed = discord.Embed(
+            description=(
+                f"**TEST CATCH** — **{author.display_name}** caught the test **{name}**!\n"
+                "You did **not** keep this Pokémon and no Master Ball was used."
+            ),
+            color=0xAAAAAA,
+        )
+        embed.set_thumbnail(url=get_sprite(dex, shiny))
+        await channel.send(embed=embed)
+        return
+
     _, coins = grant_catch(user, name, dex, shiny)
 
     grinder = storage.get_grinder(user)
@@ -458,8 +531,23 @@ async def legendary(ctx):
     if str(ctx.channel.id) in storage.data.get("spawns", {}):
         await ctx.send("There's already a Pokémon spawned in this channel!")
         return
-    created = create_legendary_spawn(ctx.channel.id)
+    created = create_legendary_spawn(ctx.channel.id, test=True)
     await announce_spawn(ctx.channel, created)
+
+
+@bot.command()
+async def legendarystart(ctx):
+    if not is_admin(ctx):
+        await ctx.send("Admins only.")
+        return
+    now = datetime.now(timezone.utc)
+    storage.data["legendary_start"] = now.isoformat()
+    storage.save()
+    nxt = next_weekly_legendary_time()
+    await ctx.send(
+        f"Weekly legendary cycle started!\n"
+        f"Next automatic legendary will spawn around `{nxt.strftime('%Y-%m-%d %H:%M UTC')}`."
+    )
 
 
 @bot.command()
