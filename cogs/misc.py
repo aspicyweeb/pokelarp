@@ -2,7 +2,7 @@ import discord
 from discord.ext import commands
 
 import cogs as storage
-from cogs import POKEMON, NAME_TO_DEX, mon_level
+from cogs import POKEMON, mon_level
 
 
 class Misc(commands.Cog):
@@ -67,7 +67,7 @@ class Misc(commands.Cog):
             start, end, label = 152, 251, "Gen 2"
         else:
             start, end, label = 1, 251, "All"
-        
+
         missing = [i for i in range(start, end + 1) if i not in caught]
         if not missing:
             await ctx.send(f"You have every Pokémon in {label}!")
@@ -84,13 +84,13 @@ class Misc(commands.Cog):
         )
         await ctx.send(embed=embed)
 
-    @commands.command()
-    async def give(self, ctx, member: discord.Member = None, amount: int = None):
+    @commands.command(name="donate")
+    async def donate(self, ctx, member: discord.Member = None, amount: int = None):
         if not member or amount is None:
-            await ctx.send("Usage: `!give @user <amount>`")
+            await ctx.send("Usage: `!donate @user <amount>`")
             return
         if member.id == ctx.author.id or member.bot:
-            await ctx.send("You can't give coins to yourself or a bot.")
+            await ctx.send("You can't donate coins to yourself or a bot.")
             return
         if amount < 1:
             await ctx.send("Amount has to be at least 1.")
