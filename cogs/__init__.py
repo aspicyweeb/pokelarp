@@ -328,33 +328,58 @@ BASE_STATS = {
 }
 
 EVO_MAP = {
-    'Abra': 'Kadabra', 'Bellsprout': 'Weepinbell', 'Bulbasaur': 'Ivysaur',
-    'Caterpie': 'Metapod', 'Charmander': 'Charmeleon', 'Cubone': 'Marowak',
-    'Diglett': 'Dugtrio', 'Doduo': 'Dodrio', 'Dratini': 'Dragonair',
-    'Drowzee': 'Hypno', 'Ekans': 'Arbok', 'Exeggcute': 'Exeggutor',
-    'Gastly': 'Haunter', 'Geodude': 'Graveler', 'Goldeen': 'Seaking',
-    'Grimer': 'Muk', 'Growlithe': 'Arcanine', 'Horsea': 'Seadra',
-    'Koffing': 'Weezing', 'Krabby': 'Kingler', 'Machop': 'Machoke',
-    'Magikarp': 'Gyarados', 'Magnemite': 'Magneton', 'Mankey': 'Primeape',
-    'Meowth': 'Persian', 'Nidoran♀': 'Nidorina', 'Nidoran♂': 'Nidorino',
-    'Oddish': 'Gloom', 'Paras': 'Parasect', 'Pidgey': 'Pidgeotto',
-    'Poliwag': 'Poliwhirl', 'Ponyta': 'Rapidash', 'Psyduck': 'Golduck',
-    'Rattata': 'Raticate', 'Rhyhorn': 'Rhydon', 'Sandshrew': 'Sandslash',
-    'Seel': 'Dewgong', 'Shellder': 'Cloyster', 'Slowpoke': 'Slowbro',
-    'Spearow': 'Fearow', 'Squirtle': 'Wartortle', 'Staryu': 'Starmie',
-    'Tentacool': 'Tentacruel', 'Voltorb': 'Electrode', 'Zubat': 'Golbat',
-    'Chikorita': 'Bayleef', 'Cyndaquil': 'Quilava', 'Totodile': 'Croconaw',
+    # Level evolutions only. Stage 2 is included. Stone lines are not in here.
+    'Bulbasaur': 'Ivysaur', 'Ivysaur': 'Venusaur',
+    'Charmander': 'Charmeleon', 'Charmeleon': 'Charizard',
+    'Squirtle': 'Wartortle', 'Wartortle': 'Blastoise',
+    'Caterpie': 'Metapod', 'Metapod': 'Butterfree',
+    'Weedle': 'Kakuna', 'Kakuna': 'Beedrill',
+    'Pidgey': 'Pidgeotto', 'Pidgeotto': 'Pidgeot',
+    'Rattata': 'Raticate', 'Spearow': 'Fearow', 'Ekans': 'Arbok',
+    'Sandshrew': 'Sandslash', 'Nidoran♀': 'Nidorina', 'Nidoran♂': 'Nidorino',
+    'Zubat': 'Golbat', 'Oddish': 'Gloom', 'Paras': 'Parasect',
+    'Venonat': 'Venomoth', 'Diglett': 'Dugtrio', 'Meowth': 'Persian',
+    'Psyduck': 'Golduck', 'Mankey': 'Primeape', 'Poliwag': 'Poliwhirl',
+    'Abra': 'Kadabra', 'Machop': 'Machoke', 'Bellsprout': 'Weepinbell',
+    'Tentacool': 'Tentacruel', 'Geodude': 'Graveler', 'Ponyta': 'Rapidash',
+    'Slowpoke': 'Slowbro', 'Magnemite': 'Magneton', 'Doduo': 'Dodrio',
+    'Seel': 'Dewgong', 'Grimer': 'Muk', 'Gastly': 'Haunter',
+    'Drowzee': 'Hypno', 'Krabby': 'Kingler', 'Voltorb': 'Electrode',
+    'Cubone': 'Marowak', 'Koffing': 'Weezing', 'Rhyhorn': 'Rhydon',
+    'Horsea': 'Seadra', 'Goldeen': 'Seaking', 'Magikarp': 'Gyarados',
+    'Omanyte': 'Omastar', 'Kabuto': 'Kabutops',
+    'Dratini': 'Dragonair', 'Dragonair': 'Dragonite',
+    'Chikorita': 'Bayleef', 'Bayleef': 'Meganium',
+    'Cyndaquil': 'Quilava', 'Quilava': 'Typhlosion',
+    'Totodile': 'Croconaw', 'Croconaw': 'Feraligatr',
     'Sentret': 'Furret', 'Hoothoot': 'Noctowl', 'Ledyba': 'Ledian',
-    'Spinarak': 'Ariados', 'Chinchou': 'Lanturn', 'Mareep': 'Flaaffy',
-    'Hoppip': 'Skiploom', 'Wooper': 'Quagsire', 'Larvitar': 'Pupitar',
+    'Spinarak': 'Ariados', 'Chinchou': 'Lanturn', 'Natu': 'Xatu',
+    'Mareep': 'Flaaffy', 'Flaaffy': 'Ampharos', 'Marill': 'Azumarill',
+    'Hoppip': 'Skiploom', 'Skiploom': 'Jumpluff', 'Wooper': 'Quagsire',
+    'Pineco': 'Forretress', 'Snubbull': 'Granbull', 'Teddiursa': 'Ursaring',
+    'Slugma': 'Magcargo', 'Swinub': 'Piloswine', 'Remoraid': 'Octillery',
+    'Houndour': 'Houndoom', 'Phanpy': 'Donphan',
+    'Larvitar': 'Pupitar', 'Pupitar': 'Tyranitar',
 }
 
 STONE_EVOLUTIONS = {
-    'Vulpix': 'Ninetales', 'Growlithe': 'Arcanine', 'Oddish': 'Vileplume',
-    'Poliwag': 'Poliwrath', 'Shellder': 'Cloyster', 'Staryu': 'Starmie',
-    'Exeggcute': 'Exeggutor', 'Pikachu': 'Raichu', 'Clefairy': 'Clefable',
-    'Jigglypuff': 'Wigglytuff', 'Nidorina': 'Nidoqueen', 'Nidorino': 'Nidoking',
-    'Togepi': 'Togetic', 'Marill': 'Azumarill',
+    # Real stones, trade evos, and friendship evos. No skipped stages.
+    'Pikachu': 'Raichu', 'Clefairy': 'Clefable', 'Jigglypuff': 'Wigglytuff',
+    'Vulpix': 'Ninetales', 'Growlithe': 'Arcanine',
+    'Nidorina': 'Nidoqueen', 'Nidorino': 'Nidoking',
+    'Gloom': 'Vileplume', 'Poliwhirl': 'Poliwrath', 'Weepinbell': 'Victreebel',
+    'Shellder': 'Cloyster', 'Staryu': 'Starmie', 'Exeggcute': 'Exeggutor',
+    'Kadabra': 'Alakazam', 'Machoke': 'Machamp', 'Graveler': 'Golem', 'Haunter': 'Gengar',
+    'Pichu': 'Pikachu', 'Cleffa': 'Clefairy', 'Igglybuff': 'Jigglypuff', 'Togepi': 'Togetic',
+    'Golbat': 'Crobat', 'Chansey': 'Blissey',
+    'Onix': 'Steelix', 'Scyther': 'Scizor', 'Seadra': 'Kingdra', 'Porygon': 'Porygon2',
+}
+
+# Extra stone forms. Bare `!stone gloom` still uses STONE_EVOLUTIONS (Vileplume).
+BRANCH_EVOLUTIONS = {
+    "Gloom": {"bellossom": "Bellossom"},
+    "Poliwhirl": {"politoed": "Politoed"},
+    "Slowpoke": {"slowking": "Slowking"},
 }
 
 EEVEE_FORMS = {
@@ -370,10 +395,134 @@ NAME_TO_DEX = {name: i + 1 for i, name in enumerate(POKEMON)}
 
 DEFAULT_SPAWN_CHANNELS = {}
 
+TYPES = {'Abra': ['Psychic'], 'Aerodactyl': ['Rock', 'Flying'], 'Alakazam': ['Psychic'],
+ 'Arbok': ['Poison'], 'Arcanine': ['Fire'], 'Articuno': ['Ice', 'Flying'],
+ 'Beedrill': ['Bug', 'Poison'], 'Bellsprout': ['Grass', 'Poison'], 'Blastoise': ['Water'],
+ 'Bulbasaur': ['Grass', 'Poison'], 'Butterfree': ['Bug', 'Flying'], 'Caterpie': ['Bug'],
+ 'Chansey': ['Normal'], 'Charizard': ['Fire', 'Flying'], 'Charmander': ['Fire'],
+ 'Charmeleon': ['Fire'], 'Clefable': ['Fairy'], 'Clefairy': ['Fairy'],
+ 'Cloyster': ['Water', 'Ice'], 'Cubone': ['Ground'], 'Dewgong': ['Water', 'Ice'],
+ 'Diglett': ['Ground'], 'Ditto': ['Normal'], 'Dodrio': ['Normal', 'Flying'],
+ 'Doduo': ['Normal', 'Flying'], 'Dragonair': ['Dragon'], 'Dragonite': ['Dragon', 'Flying'],
+ 'Dratini': ['Dragon'], 'Drowzee': ['Psychic'], 'Dugtrio': ['Ground'],
+ 'Eevee': ['Normal'], 'Ekans': ['Poison'], 'Electabuzz': ['Electric'],
+ 'Electrode': ['Electric'], 'Exeggcute': ['Grass', 'Psychic'], 'Exeggutor': ['Grass', 'Psychic'],
+ "Farfetch'd": ['Normal', 'Flying'], 'Fearow': ['Normal', 'Flying'], 'Flareon': ['Fire'],
+ 'Gastly': ['Ghost', 'Poison'], 'Gengar': ['Ghost', 'Poison'], 'Geodude': ['Rock', 'Ground'],
+ 'Gloom': ['Grass', 'Poison'], 'Golbat': ['Poison', 'Flying'], 'Goldeen': ['Water'],
+ 'Golduck': ['Water'], 'Golem': ['Rock', 'Ground'], 'Graveler': ['Rock', 'Ground'],
+ 'Grimer': ['Poison'], 'Growlithe': ['Fire'], 'Gyarados': ['Water', 'Flying'],
+ 'Haunter': ['Ghost', 'Poison'], 'Hitmonchan': ['Fighting'], 'Hitmonlee': ['Fighting'],
+ 'Horsea': ['Water'], 'Hypno': ['Psychic'], 'Ivysaur': ['Grass', 'Poison'],
+ 'Jigglypuff': ['Normal', 'Fairy'], 'Jolteon': ['Electric'], 'Jynx': ['Ice', 'Psychic'],
+ 'Kabuto': ['Rock', 'Water'], 'Kabutops': ['Rock', 'Water'], 'Kadabra': ['Psychic'],
+ 'Kakuna': ['Bug', 'Poison'], 'Kangaskhan': ['Normal'], 'Kingler': ['Water'],
+ 'Koffing': ['Poison'], 'Krabby': ['Water'], 'Lapras': ['Water', 'Ice'],
+ 'Lickitung': ['Normal'], 'Machamp': ['Fighting'], 'Machoke': ['Fighting'],
+ 'Machop': ['Fighting'], 'Magikarp': ['Water'], 'Magmar': ['Fire'],
+ 'Magnemite': ['Electric', 'Steel'], 'Magneton': ['Electric', 'Steel'], 'Mankey': ['Fighting'],
+ 'Marowak': ['Ground'], 'Meowth': ['Normal'], 'Metapod': ['Bug'],
+ 'Mew': ['Psychic'], 'Mewtwo': ['Psychic'], 'Moltres': ['Fire', 'Flying'],
+ 'Mr. Mime': ['Psychic', 'Fairy'], 'Muk': ['Poison'], 'Nidoking': ['Poison', 'Ground'],
+ 'Nidoqueen': ['Poison', 'Ground'], 'Nidoran♀': ['Poison'], 'Nidoran♂': ['Poison'],
+ 'Nidorina': ['Poison'], 'Nidorino': ['Poison'], 'Ninetales': ['Fire'],
+ 'Oddish': ['Grass', 'Poison'], 'Omanyte': ['Rock', 'Water'], 'Omastar': ['Rock', 'Water'],
+ 'Onix': ['Rock', 'Ground'], 'Paras': ['Bug', 'Grass'], 'Parasect': ['Bug', 'Grass'],
+ 'Persian': ['Normal'], 'Pidgeot': ['Normal', 'Flying'], 'Pidgeotto': ['Normal', 'Flying'],
+ 'Pidgey': ['Normal', 'Flying'], 'Pikachu': ['Electric'], 'Pinsir': ['Bug'],
+ 'Poliwag': ['Water'], 'Poliwhirl': ['Water'], 'Poliwrath': ['Water', 'Fighting'],
+ 'Ponyta': ['Fire'], 'Porygon': ['Normal'], 'Primeape': ['Fighting'],
+ 'Psyduck': ['Water'], 'Raichu': ['Electric'], 'Rapidash': ['Fire'],
+ 'Raticate': ['Normal'], 'Rattata': ['Normal'], 'Rhydon': ['Ground', 'Rock'],
+ 'Rhyhorn': ['Ground', 'Rock'], 'Sandshrew': ['Ground'], 'Sandslash': ['Ground'],
+ 'Scyther': ['Bug', 'Flying'], 'Seadra': ['Water'], 'Seaking': ['Water'],
+ 'Seel': ['Water'], 'Shellder': ['Water'], 'Slowbro': ['Water', 'Psychic'],
+ 'Slowpoke': ['Water', 'Psychic'], 'Snorlax': ['Normal'], 'Spearow': ['Normal', 'Flying'],
+ 'Squirtle': ['Water'], 'Starmie': ['Water', 'Psychic'], 'Staryu': ['Water'],
+ 'Tangela': ['Grass'], 'Tauros': ['Normal'], 'Tentacool': ['Water', 'Poison'],
+ 'Tentacruel': ['Water', 'Poison'], 'Vaporeon': ['Water'], 'Venomoth': ['Bug', 'Poison'],
+ 'Venonat': ['Bug', 'Poison'], 'Venusaur': ['Grass', 'Poison'], 'Victreebel': ['Grass', 'Poison'],
+ 'Vileplume': ['Grass', 'Poison'], 'Voltorb': ['Electric'], 'Vulpix': ['Fire'],
+ 'Wartortle': ['Water'], 'Weedle': ['Bug', 'Poison'], 'Weepinbell': ['Grass', 'Poison'],
+ 'Weezing': ['Poison'], 'Wigglytuff': ['Normal', 'Fairy'], 'Zapdos': ['Electric', 'Flying'],
+ 'Zubat': ['Poison', 'Flying'],
+ 'Chikorita': ['Grass'], 'Bayleef': ['Grass'], 'Meganium': ['Grass'],
+ 'Cyndaquil': ['Fire'], 'Quilava': ['Fire'], 'Typhlosion': ['Fire'],
+ 'Totodile': ['Water'], 'Croconaw': ['Water'], 'Feraligatr': ['Water'],
+ 'Sentret': ['Normal'], 'Furret': ['Normal'], 'Hoothoot': ['Normal', 'Flying'],
+ 'Noctowl': ['Normal', 'Flying'], 'Ledyba': ['Bug', 'Flying'], 'Ledian': ['Bug', 'Flying'],
+ 'Spinarak': ['Bug', 'Poison'], 'Ariados': ['Bug', 'Poison'], 'Crobat': ['Poison', 'Flying'],
+ 'Chinchou': ['Water', 'Electric'], 'Lanturn': ['Water', 'Electric'], 'Pichu': ['Electric'],
+ 'Cleffa': ['Fairy'], 'Igglybuff': ['Normal', 'Fairy'], 'Togepi': ['Fairy'],
+ 'Togetic': ['Fairy', 'Flying'], 'Natu': ['Psychic', 'Flying'], 'Xatu': ['Psychic', 'Flying'],
+ 'Mareep': ['Electric'], 'Flaaffy': ['Electric'], 'Ampharos': ['Electric'],
+ 'Bellossom': ['Grass'], 'Marill': ['Water', 'Fairy'], 'Azumarill': ['Water', 'Fairy'],
+ 'Sudowoodo': ['Rock'], 'Politoed': ['Water'], 'Hoppip': ['Grass', 'Flying'],
+ 'Skiploom': ['Grass', 'Flying'], 'Jumpluff': ['Grass', 'Flying'], 'Aipom': ['Normal'],
+ 'Sunkern': ['Grass'], 'Sunflora': ['Grass'], 'Yanma': ['Bug', 'Flying'],
+ 'Wooper': ['Water', 'Ground'], 'Quagsire': ['Water', 'Ground'], 'Espeon': ['Psychic'],
+ 'Umbreon': ['Dark'], 'Murkrow': ['Dark', 'Flying'], 'Slowking': ['Water', 'Psychic'],
+ 'Misdreavus': ['Ghost'], 'Unown': ['Psychic'], 'Wobbuffet': ['Psychic'],
+ 'Girafarig': ['Normal', 'Psychic'], 'Pineco': ['Bug'], 'Forretress': ['Bug', 'Steel'],
+ 'Dunsparce': ['Normal'], 'Gligar': ['Ground', 'Flying'], 'Steelix': ['Steel', 'Ground'],
+ 'Snubbull': ['Fairy'], 'Granbull': ['Fairy'], 'Qwilfish': ['Water', 'Poison'],
+ 'Scizor': ['Bug', 'Steel'], 'Shuckle': ['Bug', 'Rock'], 'Heracross': ['Bug', 'Fighting'],
+ 'Sneasel': ['Dark', 'Ice'], 'Teddiursa': ['Normal'], 'Ursaring': ['Normal'],
+ 'Slugma': ['Fire'], 'Magcargo': ['Fire', 'Rock'], 'Swinub': ['Ice', 'Ground'],
+ 'Piloswine': ['Ice', 'Ground'], 'Corsola': ['Water', 'Rock'], 'Remoraid': ['Water'],
+ 'Octillery': ['Water'], 'Delibird': ['Ice', 'Flying'], 'Mantine': ['Water', 'Flying'],
+ 'Skarmory': ['Steel', 'Flying'], 'Houndour': ['Dark', 'Fire'], 'Houndoom': ['Dark', 'Fire'],
+ 'Kingdra': ['Water', 'Dragon'], 'Phanpy': ['Ground'], 'Donphan': ['Ground'],
+ 'Porygon2': ['Normal'], 'Stantler': ['Normal'], 'Smeargle': ['Normal'],
+ 'Tyrogue': ['Fighting'], 'Hitmontop': ['Fighting'], 'Smoochum': ['Ice', 'Psychic'],
+ 'Elekid': ['Electric'], 'Magby': ['Fire'], 'Miltank': ['Normal'],
+ 'Blissey': ['Normal'], 'Raikou': ['Electric'], 'Entei': ['Fire'],
+ 'Suicune': ['Water'], 'Larvitar': ['Rock', 'Ground'], 'Pupitar': ['Rock', 'Ground'],
+ 'Tyranitar': ['Rock', 'Dark'], 'Lugia': ['Psychic', 'Flying'], 'Ho-Oh': ['Fire', 'Flying'],
+ 'Celebi': ['Psychic', 'Grass']}
+
+ALIASES = {
+    "nidoran f": "nidoran♀", "nidoran female": "nidoran♀", "nidoranf": "nidoran♀",
+    "nidoran-f": "nidoran♀", "nidoran m": "nidoran♂", "nidoran male": "nidoran♂",
+    "nidoranm": "nidoran♂", "nidoran-m": "nidoran♂", "farfetchd": "farfetch'd",
+    "farfetched": "farfetch'd", "mr mime": "mr. mime", "mr.mime": "mr. mime",
+    "mrmime": "mr. mime",
+}
+
+def get_sprite(dex_num, shiny=False):
+    base = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon"
+    if shiny:
+        return f"{base}/shiny/{dex_num}.png"
+    return f"{base}/{dex_num}.png"
+
 def resolve_query(text):
     if not text:
         return ""
-    return " ".join(text.strip().lower().split())
+    key = " ".join(text.strip().lower().split())
+    return ALIASES.get(key, key)
+
+def xp_for_level(level):
+    return 50 + (level * 20)
+
+def add_xp(user, mon, amount):
+    if not mon:
+        return False, None
+    mon.setdefault("xp", 0)
+    mon["xp"] += amount
+    leveled = False
+    evolved_to = None
+    while mon["xp"] >= xp_for_level(mon_level(user, mon)):
+        mon["xp"] -= xp_for_level(mon_level(user, mon))
+        new_level = mon_level(user, mon) + 1
+        mon["level"] = new_level
+        remember_species_level(user, mon["name"], new_level)
+        leveled = True
+        if new_level >= 25 and evolved_to is None:
+            evo = EVO_MAP.get(mon["name"])
+            if evo and evo != mon["name"]:
+                apply_evolution(user, mon, evo)
+                evolved_to = evo
+    return leveled, evolved_to
 
 def canonical_species(text):
     key = resolve_query(text)
@@ -499,19 +648,27 @@ def apply_shiny_charm(user, shiny, roll=None):
 def stone_target(user, text):
     text = " ".join(text.strip().split())
     parts = text.split()
-    if parts and parts[-1].lower() in EEVEE_FORMS:
+    if len(parts) >= 2:
+        form = parts[-1].lower()
         head = " ".join(parts[:-1]).strip()
-        if head:
-            mon = find_owned(user, head)
-            if mon is not None and mon["name"] == "Eevee":
-                return mon, EEVEE_FORMS[parts[-1].lower()], None
+        mon = find_owned(user, head) if head else None
+        if mon is not None and mon["name"] == "Eevee" and form in EEVEE_FORMS:
+            return mon, EEVEE_FORMS[form], None
+        if mon is not None and form in BRANCH_EVOLUTIONS.get(mon["name"], {}):
+            return mon, BRANCH_EVOLUTIONS[mon["name"]][form], None
     mon = find_owned(user, text)
     if mon is None:
         return None, None, f"You don't have a {text}."
     if mon["name"] == "Eevee":
         return mon, None, "Eevee needs a form: `!stone eevee vaporeon`, `jolteon`, `flareon`, `espeon`, or `umbreon`."
+    if mon["name"] == "Slowpoke":
+        return mon, None, "Slowbro is `!evolve`. For Slowking: `!stone slowpoke slowking`."
     new_name = STONE_EVOLUTIONS.get(mon["name"])
     if not new_name:
+        hint = BRANCH_EVOLUTIONS.get(mon["name"])
+        if hint:
+            choices = ", ".join(f"`{name}`" for name in hint)
+            return mon, None, f"**{mon['name']}** needs a form: {choices}."
         return mon, None, f"**{mon['name']}** can't evolve with a stone."
     return mon, new_name, None
 
