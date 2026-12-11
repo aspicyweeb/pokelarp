@@ -248,18 +248,51 @@ async def handle_catch(channel, author):
         await channel.send("Nothing to catch here.")
         return
 
-    storage.set_late_catch(channel.id, spawn)
-    shiny = apply_shiny_charm(user, spawn.get("shiny", False))
-    mon, coins = grant_catch(user, spawn["name"], spawn["dex"], shiny)
+    name = spawn["name"]
+    dex = spawn["dex"]
+    shiny = apply_shiny_charm(user, bool(spawn.get("shiny", False)))
+    spawned_at = storage.parse_dt(spawn.get("spawned_at", datetime.now(timezone.utc).isoformat()))
+    catch_time = datetime.now(timezone.utc)
+    seconds = max(0, (catch_time - spawned_at).total_seconds())
+    mins = int(seconds // 60)
+    secs = round(seconds % 60, 1)
+
+    mon, coins = grant_catch(user, name, dex, shiny)
     grinder = get_grinder(user)
     if grinder and grinder.get("id") != mon["id"]:
-        add_xp(user, grinder, random.randint(15, 30))
+        old_name = grinder["name"]
+        _leveled, evolved = add_xp(user, grinder, random.randint(15, 30))
+        if evolved:
+            evo = discord.Embed(
+                description=f"**{author.display_name}**'s **{old_name}** evolved into **{evolved}**!",
+                color=0xFFD700,
+            )
+            evo.set_image(url=storage.get_sprite(grinder.get("dex", 1), grinder.get("shiny")))
+            await channel.send(embed=evo)
+
+    storage.set_late_catch(channel.id, {"name": name, "dex": dex, "shiny": shiny}, catch_time)
     storage.save()
 
-    shiny_txt = "✨ shiny " if mon["shiny"] else ""
-    await channel.send(
-        f"**{author.display_name}** caught a {shiny_txt}**{mon['name']}**! (+{coins} coins)"
+    count = sum(1 for p in user["pokemon"] if p["name"] == name)
+    shiny_text = "✨ **SHINY** " if shiny else ""
+    time_text = f"{mins} minute{'s' if mins != 1 else ''} {secs} seconds" if mins else f"{secs} seconds"
+    desc = (
+        f"**{author.display_name}** caught {shiny_text}**{name}**!!!!1!\n"
+        f"You now have **{count}** of that type!!!\n"
+        f"this cutie was caught in {time_text}!!!!\n"
+        f"+{coins} coins"
     )
+    if not user.get("has_starter", False):
+        remaining = 2 - user.get("catches_without_starter", 0)
+        if remaining > 0:
+            word = "catch" if remaining == 1 else "catches"
+            desc += f"\n\nYou still need to pick a starter with `!starter` ({remaining} free {word} left)."
+        else:
+            desc += "\n\nThat's your last free catch! Use `!starter` before you can catch more."
+
+    embed = discord.Embed(description=desc, color=0xFFD700 if shiny else 0xFF69B4)
+    embed.set_thumbnail(url=storage.get_sprite(dex, shiny))
+    await channel.send(embed=embed)
 
 
 @bot.command(name="catch")
