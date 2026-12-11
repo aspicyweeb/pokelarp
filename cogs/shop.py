@@ -14,7 +14,14 @@ from cogs import (
     stone_target,
 )
 
-PRICES = {"ball": 50, "greatball": 100, "candy": 75, "stone": 150, "charm": 200}
+PRICES = {
+    "ball": 50,
+    "greatball": 100,
+    "candy": 75,
+    "stone": 150,
+    "charm": 200,
+    "masterball": 500,
+}
 BALL_WINDOW = timedelta(minutes=5)
 GREAT_WINDOW = timedelta(minutes=15)
 
@@ -31,13 +38,14 @@ class Shop(commands.Cog):
         embed.add_field(name="Rare Candy — 75", value="`!buy candy`\n`!candy <pokemon>`", inline=True)
         embed.add_field(name="Evolution Stone — 150", value="`!buy stone`\n`!stone <pokemon>`", inline=True)
         embed.add_field(name="Shiny Charm — 200", value="`!buy charm`\n`!charm` then catch", inline=True)
+        embed.add_field(name="Master Ball — 500", value="`!buy masterball`\nrequired for weekly legendary", inline=True)
         embed.set_thumbnail(url="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png")
         await ctx.send(embed=embed)
 
     @commands.command()
     async def buy(self, ctx, item: str = None):
         if not item or item.lower() not in PRICES:
-            await ctx.send("Usage: `!buy ball|greatball|candy|stone|charm`")
+            await ctx.send("Usage: `!buy ball|greatball|candy|stone|charm|masterball`")
             return
         item = item.lower()
         user = storage.ensure_user(ctx.author.id)
