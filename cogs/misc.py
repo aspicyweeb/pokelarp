@@ -128,6 +128,34 @@ class Misc(commands.Cog):
             except discord.HTTPException:
                 pass
 
+    @commands.command()
+    async def missing(self, ctx, gen: str = None):
+        user = storage.data.get("users", {}).get(str(ctx.author.id))
+        caught = set()
+        if user:
+            for raw in user.get("dex", []):
+                try:
+                    caught.add(int(raw))
+                except (TypeError, ValueError):
+                    continue
+            for mon in user.get("pokemon", []):
+                if mon.get("dex"):
+                    try:
+                        caught.add(int(mon["dex"]))
+                    except (TypeError, ValueError):
+                        pass
+
+        gen = (gen or "").lower().replace(" ", "")
+        if gen in ("1", "gen1", "kanto"):
+            start, end, label = 1, 151, "Gen 1"
+        elif gen in ("2", "gen2", "johto"):
+            start, end, label = 152, 251, "Gen 2"
+        else:
+            start, end, label = 1, 251, "All"
+
+        missing = [POKEMON[i - 1] for i in range(start, end + 1) if i not in caught]
+        await self._paginate_missing(ctx, f"{ctx.author.display_name}'s Missing {label}", missing)
+
     @commands.command(name="missing1")
     async def missing1(self, ctx):
         user = storage.data.get("users", {}).get(str(ctx.author.id))
