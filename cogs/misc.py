@@ -4,10 +4,54 @@ from discord.ext import commands
 import cogs as storage
 from cogs import POKEMON, mon_level
 
+LEFT_EMOJI = "<a:leftarrow:1545234692834332702>"
+RIGHT_EMOJI = "<a:rightarrow:1545234670063591505>"
+
 
 class Misc(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+
+    async def _paginate(self, ctx, title, lines, per_page=5):
+        if not lines:
+            await ctx.send("Nothing to show.")
+            return
+        pages = [lines[i:i + per_page] for i in range(0, len(lines), per_page)]
+        page = 0
+
+        def make_embed(p):
+            embed = discord.Embed(
+                title=f"{title} ({p + 1}/{len(pages)})",
+                description="\n".join(pages[p]),
+                color=0xFF69B4
+            )
+            return embed
+
+        msg = await ctx.send(embed=make_embed(page))
+        if len(pages) == 1:
+            return
+        await msg.add_reaction(LEFT_EMOJI)
+        await msg.add_reaction(RIGHT_EMOJI)
+
+        def check(reaction, user):
+            return reaction.message.id == msg.id and str(reaction.emoji) in (LEFT_EMOJI, RIGHT_EMOJI) and not user.bot
+
+        while True:
+            try:
+                reaction, user = await self.bot.wait_for("reaction_add", timeout=120, check=check)
+            except TimeoutError:
+                break
+            if str(reaction.emoji) == RIGHT_EMOJI:
+                if page < len(pages) - 1:
+                    page += 1
+            else:
+                if page > 0:
+                    page -= 1
+            await msg.edit(embed=make_embed(page))
+            try:
+                await msg.remove_reaction(reaction, user)
+            except discord.HTTPException:
+                pass
 
     @commands.command()
     async def dupes(self, ctx):
@@ -37,14 +81,8 @@ class Misc(commands.Cog):
             await ctx.send("You don't have any duplicates.")
             return
 
-        embed = discord.Embed(
-            title=f"{ctx.author.display_name}'s Duplicates",
-            description="\n".join(lines[:40]),
-            color=0xFF69B4
-        )
-        if len(lines) > 40:
-            embed.set_footer(text=f"Showing 40 of {len(lines)}")
-        await ctx.send(embed=embed)
+        lines.sort(key=lambda x: int(x.split("×")[1].split()[0]) if "×" in x else 0, reverse=True)
+        await self._paginate(ctx, f"{ctx.author.display_name}'s Duplicates", lines)
 
     @commands.command()
     async def missing(self, ctx, gen: str = None):
