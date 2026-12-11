@@ -61,17 +61,19 @@ class Bag(commands.Cog):
         await msg.add_reaction(RIGHT_EMOJI)
 
         def check(reaction, user):
-            return user == ctx.author and reaction.message.id == msg.id and str(reaction.emoji) in (LEFT_EMOJI, RIGHT_EMOJI)
+            return reaction.message.id == msg.id and str(reaction.emoji) in (LEFT_EMOJI, RIGHT_EMOJI) and not user.bot
 
         while True:
             try:
-                reaction, user = await self.bot.wait_for("reaction_add", timeout=90, check=check)
+                reaction, user = await self.bot.wait_for("reaction_add", timeout=120, check=check)
             except TimeoutError:
                 break
             if str(reaction.emoji) == RIGHT_EMOJI:
-                page = (page + 1) % len(pages)
+                if page < len(pages) - 1:
+                    page += 1
             else:
-                page = (page - 1) % len(pages)
+                if page > 0:
+                    page -= 1
             await msg.edit(embed=make_embed(page))
             try:
                 await msg.remove_reaction(reaction, user)
@@ -124,7 +126,7 @@ class Bag(commands.Cog):
         else:
             type_names = {t.lower() for types in TYPES.values() for t in types}
             if filter.lower() not in type_names:
-                await ctx.send("Usage: `!bag` | `!bag shinies` | `!bag items` | `!bag Fire`")
+                await ctx.send("Usage: `!bag` | `!bag shinies` | `!bag items` | `!bag fire`")
                 return
             target_type = filter.capitalize()
             groups, order = self._group(user, pokemon)
