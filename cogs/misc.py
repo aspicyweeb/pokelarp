@@ -86,7 +86,7 @@ class Misc(commands.Cog):
 
     async def _paginate_missing(self, ctx, title, missing_names):
         if not missing_names:
-            await ctx.send(f"You have every Pokémon in this gen!")
+            await ctx.send("You have every Pokémon in this gen!")
             return
         per_page = 20
         pages = [missing_names[i:i + per_page] for i in range(0, len(missing_names), per_page)]
@@ -140,7 +140,10 @@ class Misc(commands.Cog):
                     continue
             for mon in user.get("pokemon", []):
                 if mon.get("dex"):
-                    caught.add(int(mon["dex"]))
+                    try:
+                        caught.add(int(mon["dex"]))
+                    except (TypeError, ValueError):
+                        pass
 
         missing = [POKEMON[i - 1] for i in range(1, 152) if i not in caught]
         await self._paginate_missing(ctx, f"{ctx.author.display_name}'s Missing Gen 1", missing)
@@ -157,7 +160,10 @@ class Misc(commands.Cog):
                     continue
             for mon in user.get("pokemon", []):
                 if mon.get("dex"):
-                    caught.add(int(mon["dex"]))
+                    try:
+                        caught.add(int(mon["dex"]))
+                    except (TypeError, ValueError):
+                        pass
 
         missing = [POKEMON[i - 1] for i in range(152, 252) if i not in caught]
         await self._paginate_missing(ctx, f"{ctx.author.display_name}'s Missing Gen 2", missing)
