@@ -5,6 +5,17 @@ import cogs as storage
 from cogs import find_owned
 
 
+def remember_mon(user, mon):
+    if not isinstance(mon, dict):
+        return
+    name = mon.get("name")
+    canon = storage.canonical_species(name) if name else None
+    if canon:
+        storage.note_dex(user, storage.NAME_TO_DEX.get(canon))
+        storage.remember_species_level(user, canon, mon.get("level") or 1)
+    storage.note_dex(user, mon.get("dex"))
+
+
 class Gift(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -39,6 +50,9 @@ class Gift(commands.Cog):
             return
 
         target = storage.ensure_user(member.id)
+        for mon in pokemon:
+            remember_mon(user, mon)
+            remember_mon(target, mon)
         target.setdefault("pokemon", []).extend(pokemon)
         user["pokemon"] = []
         storage.save()
@@ -73,6 +87,9 @@ class Gift(commands.Cog):
                 if storage.mon_offered(mon):
                     await ctx.send("One of them is in a trade. Cancel it first.")
                     return
+            for mon in matches:
+                remember_mon(user, mon)
+                remember_mon(target, mon)
             target.setdefault("pokemon", []).extend(matches)
             for mon in matches:
                 pokemon.remove(mon)
@@ -89,6 +106,8 @@ class Gift(commands.Cog):
             return
 
         target = storage.ensure_user(member.id)
+        remember_mon(user, mon)
+        remember_mon(target, mon)
         target.setdefault("pokemon", []).append(mon)
         pokemon.remove(mon)
         storage.save()
