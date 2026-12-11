@@ -17,35 +17,75 @@ from cogs import (
 PRICES = {
     "ball": 50,
     "greatball": 100,
+    "lure": 100,
+    "typelure": 200,
     "candy": 75,
     "stone": 150,
     "charm": 200,
     "masterball": 500,
 }
+ITEM_NAMES = {
+    "ball": "Poké Ball",
+    "greatball": "Great Ball",
+    "lure": "Lure",
+    "typelure": "Type Lure",
+    "candy": "Rare Candy",
+    "stone": "Evolution Stone",
+    "charm": "Shiny Charm",
+    "masterball": "Master Ball",
+}
 BALL_WINDOW = timedelta(minutes=5)
 GREAT_WINDOW = timedelta(minutes=15)
+LEGENDARIES = {
+    "Mew", "Mewtwo", "Articuno", "Zapdos", "Moltres",
+    "Raikou", "Entei", "Suicune", "Lugia", "Ho-Oh", "Celebi",
+}
+LURE_TYPES = {
+    "normal", "fire", "water", "grass", "electric", "ice", "fighting",
+    "poison", "ground", "flying", "psychic", "bug", "rock", "ghost",
+    "dragon", "dark", "steel", "fairy",
+}
+CHARM_CATCHES = 10
+CANDY_LEVELS = 5
 
 
 class Shop(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
+    def _charm_charges(self, user):
+        raw = user.get("shiny_charm")
+        if raw is True:
+            return 1
+        if not raw:
+            return 0
+        try:
+            return max(int(raw), 0)
+        except (TypeError, ValueError):
+            return 0
+
     @commands.command()
     async def shop(self, ctx):
         embed = discord.Embed(title="PokéLarp Shop", description="Spend your coins!", color=0xFF69B4)
         embed.add_field(name="Poké Ball — 50", value="`!buy ball`\nlate catch, 5 min", inline=True)
         embed.add_field(name="Great Ball — 100", value="`!buy greatball`\nlate catch, 15 min", inline=True)
-        embed.add_field(name="Rare Candy — 75", value="`!buy candy`\n`!candy <pokemon>`", inline=True)
+        embed.add_field(name="Lure — 100", value="`!buy lure`\n`!lure` spawns one now", inline=True)
+        embed.add_field(name="Type Lure — 200", value="`!buy typelure`\n`!lure fire`", inline=True)
+        embed.add_field(name="Rare Candy — 75", value="`!buy candy`\n`!candy <pokemon>`\n+5 levels, evolves at 25", inline=True)
         embed.add_field(name="Evolution Stone — 150", value="`!buy stone`\n`!stone <pokemon>`", inline=True)
-        embed.add_field(name="Shiny Charm — 200", value="`!buy charm`\n`!charm` then catch", inline=True)
-        embed.add_field(name="Master Ball — 500", value="`!buy masterball`\nrequired for weekly legendary", inline=True)
+        embed.add_field(name="Shiny Charm — 200", value="`!buy charm`\n`!charm`\nnext 10 catches are 5% shiny", inline=True)
+        embed.add_field(
+            name="Master Ball — 500",
+            value="`!buy masterball`\nrequired for a legendary\nonly one person can catch it",
+            inline=True,
+        )
         embed.set_thumbnail(url="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png")
         await ctx.send(embed=embed)
 
     @commands.command()
     async def buy(self, ctx, item: str = None):
         if not item or item.lower() not in PRICES:
-            await ctx.send("Usage: `!buy ball|greatball|candy|stone|charm|masterball`")
+            await ctx.send("Usage: `!buy ball|greatball|lure|typelure|candy|stone|charm|masterball`")
             return
         item = item.lower()
         user = storage.ensure_user(ctx.author.id)
@@ -56,7 +96,7 @@ class Shop(commands.Cog):
         user["coins"] -= cost
         user["inventory"][item] = user["inventory"].get(item, 0) + 1
         storage.save()
-        await ctx.send(f"Bought **{item}** for {cost} coins. You have **{user['coins']}** left.")
+        await ctx.send(f"Bought **{ITEM_NAMES[item]}** for {cost} coins. You have **{user['coins']}** left.")
 
     def _take_item(self, user, item):
         have = user.get("inventory", {}).get(item, 0)
@@ -66,6 +106,9 @@ class Shop(commands.Cog):
         if user["inventory"][item] <= 0:
             user["inventory"].pop(item, None)
         return True
+
+    def _refund(self, user, item):
+        user.setdefault("inventory", {})[item] = user["inventory"].get(item, 0) + 1
 
     @commands.command()
     async def candy(self, ctx, *, name: str = None):
@@ -86,16 +129,29 @@ class Shop(commands.Cog):
         if not self._take_item(user, "candy"):
             await ctx.send("You don't have a Rare Candy. `!buy candy`")
             return
-        level = mon_level(user, mon) + 1
-        mon["level"] = level
-        user.setdefault("levels", {})[mon["name"]] = max(user["levels"].get(mon["name"], 1), level)
+        old_name = mon["name"]
+        mon["level"] = mon_level(user, mon) + CANDY_LEVELS
+        storage.remember_species_level(user, old_name, mon["level"])
+        evolved = None
+        if mon["level"] >= 25:
+            evo = storage.EVO_MAP.get(mon["name"])
+            if evo and evo != mon["name"]:
+                apply_evolution(user, mon, evo)
+                evolved = evo
         storage.save()
-        await ctx.send(f"**{mon['name']}** grew to level **{level}**!")
+        if evolved:
+            await ctx.send(f"**{old_name}** grew to level **{mon['level']}** and evolved into **{evolved}**!")
+        else:
+            await ctx.send(f"**{mon['name']}** grew to level **{mon['level']}**!")
 
     @commands.command()
     async def stone(self, ctx, *, name: str = None):
         if not name:
-            await ctx.send("Usage: `!stone <pokemon>`  (Eevee: `!stone eevee vaporeon|jolteon|flareon`)")
+            await ctx.send(
+                "Usage: `!stone <pokemon>`\n"
+                "Forms: `!stone eevee vaporeon`, `!stone gloom bellossom`, "
+                "`!stone poliwhirl politoed`, `!stone slowpoke slowking`"
+            )
             return
         user = storage.data.get("users", {}).get(str(ctx.author.id))
         if not user or not user.get("pokemon"):
@@ -120,18 +176,52 @@ class Shop(commands.Cog):
     @commands.command()
     async def charm(self, ctx):
         user = storage.ensure_user(ctx.author.id)
-        if user.get("shiny_charm"):
-            await ctx.send("You already have a Shiny Charm active. Catch something first.")
+        left = self._charm_charges(user)
+        if left:
+            word = "catch" if left == 1 else "catches"
+            await ctx.send(f"Shiny Charm is already on. {left} {word} left.")
             return
         if not self._take_item(user, "charm"):
             await ctx.send("You don't have a Shiny Charm. `!buy charm`")
             return
-        user["shiny_charm"] = True
+        user["shiny_charm"] = CHARM_CATCHES
         storage.save()
         await ctx.send(
-            f"Shiny Charm is on. If your next catch isn't already shiny, "
-            f"it's {int(CHARM_SHINY_CHANCE * 100)}% to turn shiny. A natural shiny won't use the charm."
+            f"Shiny Charm is on for your next **{CHARM_CATCHES}** catches that aren't already shiny. "
+            f"Each one is {int(CHARM_SHINY_CHANCE * 100)}% to turn shiny. A natural shiny won't use a charge."
         )
+
+    @commands.command()
+    async def lure(self, ctx, element: str = None):
+        if not hasattr(self.bot, "force_spawn"):
+            await ctx.send("Lures aren't hooked up. The bot.py spawn hook is missing.")
+            return
+        element = element.lower() if element else None
+        if element and element not in LURE_TYPES:
+            await ctx.send("That's not a type. Example: `!lure fire`")
+            return
+        channel_id = ctx.channel.id
+        if channel_id not in storage.spawn_channel_map():
+            await ctx.send("Lures only work in a spawn channel.")
+            return
+        current = storage.data.get("spawns", {}).get(str(channel_id))
+        if current and not current.get("caught"):
+            await ctx.send("There's already a Pokémon in this channel.")
+            return
+        user = storage.ensure_user(ctx.author.id)
+        item = "typelure" if element else "lure"
+        if not self._take_item(user, item):
+            if element:
+                await ctx.send("You don't have a Type Lure. `!buy typelure`")
+            else:
+                await ctx.send("You don't have a Lure. `!buy lure`")
+            return
+        error = await self.bot.force_spawn(ctx.channel, element)
+        if error:
+            self._refund(user, item)
+            storage.save()
+            await ctx.send(error)
+            return
 
     async def _late(self, ctx, window, item, label):
         user = storage.ensure_user(ctx.author.id)
@@ -147,6 +237,9 @@ class Shop(commands.Cog):
             await ctx.send(f"No recent catch in this channel to use a {label} on.")
             return
         pokemon, at = found
+        if pokemon["name"] in LEGENDARIES:
+            await ctx.send("A legendary can only be caught once, with a Master Ball.")
+            return
         if datetime.now(timezone.utc) - at > window:
             await ctx.send(f"Too late for a {label}.")
             return
