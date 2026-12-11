@@ -10,6 +10,7 @@ class Help(commands.Cog):
     @app_commands.command(name="commands", description="Show all PokéLarp commands")
     async def commands_slash(self, interaction: discord.Interaction):
         embed = discord.Embed(title="PokéLarp Commands", color=0xFF69B4)
+
         embed.add_field(
             name="Catching",
             value=(
@@ -20,45 +21,66 @@ class Help(commands.Cog):
             ),
             inline=False,
         )
+
         embed.add_field(
             name="Your Pokémon",
             value=(
-                "`!bag` — see your Pokémon + coins\n"
+                "`!bag` — your Pokémon (5 per page, sorted by count)\n"
                 "`!bag shinies` / `!bag Fire` — filters\n"
                 "`!info <name>` — details on one\n"
-                "`!nickname <pokemon> <name>` — rename\n"
-                "`!release <pokemon>` — remove one\n"
-                "`!dex` — Pokédex progress\n"
-                "`!evolve <pokemon>` — free evolve, once a day (first stage)"
+                "`!dupes` — only species you have more than one of\n"
+                "`!missing` / `!missing gen1` / `!missing gen2` — what you still need\n"
+                "`!dex gen 1` / `!dex gen 2` — Pokédex progress"
             ),
             inline=False,
         )
+
         embed.add_field(
-            name="Daily",
-            value="`!daily` — claim 25 coins (every 24h)",
+            name="Managing Pokémon",
+            value=(
+                "`!release <pokemon>` — release one (+2 coins)\n"
+                "`!release all <pokemon>` — release every copy of that species\n"
+                "`!release all` — release everything (confirmation)\n"
+                "`!evolve <pokemon>` — free evolve, once a day\n"
+                "`!stone <pokemon>` — evolve with a stone\n"
+                "`!grind <pokemon>` — set a Pokémon to gain XP from chatting"
+            ),
             inline=False,
         )
+
         embed.add_field(
-            name="Shop",
+            name="Gifting & Trading",
             value=(
+                "`!gift @user <pokemon>` — gift one\n"
+                "`!gift @user all <pokemon>` — gift every copy of that species\n"
+                "`!drain @user` — give someone all your Pokémon (confirmation)\n"
+                "`!trade @user` — start a trade"
+            ),
+            inline=False,
+        )
+
+        embed.add_field(
+            name="Coins & Shop",
+            value=(
+                "`!daily` — claim 25 coins (every 24h)\n"
+                "`!donate @user <amount>` — send coins\n"
+                "`!request @user <amount>` — request coins\n"
                 "`!shop` — see items\n"
-                "`!buy ball|greatball|candy|stone|charm`\n"
-                "`!candy <pokemon>` — level up one\n"
-                "`!stone <pokemon>` — evolve, including second stage\n"
-                "`!charm` — next catch has a 5% shiny chance"
+                "`!buy ball|greatball|candy|stone|charm`"
             ),
             inline=False,
         )
+
         embed.add_field(
-            name="Social",
+            name="Other",
             value=(
-                "`!gift @user <pokemon>` — give a Pokémon\n"
-                "`!trade @user` — start a trade, then `!offer` / `!confirm`\n"
                 "`!me` — your profile\n"
-                "`!leaderboard` — top catchers"
+                "`!leaderboard` — top catchers\n"
+                "`!balance` — check your coins"
             ),
             inline=False,
         )
+
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
