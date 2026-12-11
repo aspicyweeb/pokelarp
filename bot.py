@@ -114,6 +114,7 @@ def create_spawn(channel_id, now=None):
         "channel_id": channel_id,
     }
     storage.data.setdefault("spawns", {})[str(channel_id)] = spawn
+    storage.record_spawn(name)
     rates = storage.spawn_channel_map().get(channel_id)
     if rates:
         wait = random.randint(rates["min"], rates["max"])
