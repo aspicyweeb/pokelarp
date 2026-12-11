@@ -5,6 +5,17 @@ import cogs as storage
 from cogs import find_owned, mon_level
 
 
+def remember_mon(user, mon):
+    if not isinstance(mon, dict):
+        return
+    name = mon.get("name")
+    canon = storage.canonical_species(name) if name else None
+    if canon:
+        storage.note_dex(user, storage.NAME_TO_DEX.get(canon))
+        storage.remember_species_level(user, canon, mon.get("level") or 1)
+    storage.note_dex(user, mon.get("dex"))
+
+
 class Release(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -37,6 +48,8 @@ class Release(commands.Cog):
             if not await self._confirm(ctx, f"Release **all {len(pokemon)}** Pokémon for **{len(pokemon) * 2}** coins? Reply `yes` to confirm."):
                 return
             count = len(pokemon)
+            for mon in pokemon:
+                remember_mon(user, mon)
             user["pokemon"] = []
             user["coins"] = user.get("coins", 0) + (count * 2)
             storage.save()
@@ -52,13 +65,13 @@ class Release(commands.Cog):
             if not await self._confirm(ctx, f"Release all **{len(matches)}** **{matches[0]['name']}** for **{len(matches) * 2}** coins? Reply `yes`."):
                 return
             for mon in matches:
+                remember_mon(user, mon)
                 pokemon.remove(mon)
             user["coins"] = user.get("coins", 0) + (len(matches) * 2)
             storage.save()
             await ctx.send(f"Released **{len(matches)}** **{matches[0]['name']}**. +**{len(matches) * 2}** coins.")
             return
 
-        # amount + name  e.g. "5 pikachu" or "3 shiny pikachu"
         parts = args.split()
         if parts[0].isdigit():
             amount = int(parts[0])
@@ -76,13 +89,13 @@ class Release(commands.Cog):
             if not await self._confirm(ctx, f"Release **{amount}** **{matches[0]['name']}** for **{amount * 2}** coins? Reply `yes`."):
                 return
             for mon in matches[:amount]:
+                remember_mon(user, mon)
                 pokemon.remove(mon)
             user["coins"] = user.get("coins", 0) + (amount * 2)
             storage.save()
             await ctx.send(f"Released **{amount}** **{matches[0]['name']}**. +**{amount * 2}** coins.")
             return
 
-        # single
         mon = find_owned(user, args)
         if not mon:
             await ctx.send(f"You don't have a **{args}**.")
@@ -90,6 +103,7 @@ class Release(commands.Cog):
         if storage.mon_offered(mon):
             await ctx.send("That Pokémon is in a trade. Cancel the trade first.")
             return
+        remember_mon(user, mon)
         pokemon.remove(mon)
         user["coins"] = user.get("coins", 0) + 2
         storage.save()
