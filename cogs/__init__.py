@@ -637,11 +637,21 @@ def caught_dex_ids(user):
     return found
 
 def apply_shiny_charm(user, shiny, roll=None):
-    if not user.get("shiny_charm"):
+    raw = user.get("shiny_charm")
+    if raw is True:
+        charges = 1
+    elif not raw:
+        charges = 0
+    else:
+        try:
+            charges = int(raw)
+        except (TypeError, ValueError):
+            charges = 0
+    if charges < 1:
         return bool(shiny)
     if shiny:
         return True
-    user["shiny_charm"] = False
+    user["shiny_charm"] = charges - 1 if charges > 1 else False
     chance = random.random() if roll is None else roll
     return chance < CHARM_SHINY_CHANCE
 
