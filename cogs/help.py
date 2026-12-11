@@ -26,11 +26,11 @@ class Help(commands.Cog):
             name="Your Pokémon",
             value=(
                 "`!bag` — your Pokémon (5 per page, sorted by count)\n"
-                "`!bag shinies` / `!bag Fire` — filters\n"
+                "`!bag shinies` / `!bag fire` — filters\n"
                 "`!info <name>` — details on one\n"
                 "`!dupes` — only species you have more than one of\n"
-                "`!missing` / `!missing gen1` / `!missing gen2` — what you still need\n"
-                "`!dex gen 1` / `!dex gen 2` — Pokédex progress"
+                "`!missing` / `!missing 1` / `!missing 2` — what you still need\n"
+                "`!dex 1` / `!dex 2` — Pokédex progress"
             ),
             inline=False,
         )
@@ -75,7 +75,7 @@ class Help(commands.Cog):
             name="Other",
             value=(
                 "`!me` — your profile\n"
-                "`!leaderboard` — top catchers\n"
+                "`!lb` — top catchers\n"
                 "`!balance` — check your coins"
             ),
             inline=False,
