@@ -17,24 +17,21 @@ class Bag(commands.Cog):
         for mon in pokemon:
             key = (mon["name"], bool(mon.get("shiny")))
             if key not in groups:
-                groups[key] = {"count": 0, "levels": [], "nick": None}
+                groups[key] = {"count": 0, "levels": []}
             group = groups[key]
             group["count"] += 1
             group["levels"].append(mon_level(user, mon))
-            if mon.get("nickname") and not group["nick"]:
-                group["nick"] = mon["nickname"]
         order = sorted(groups.keys(), key=lambda k: groups[k]["count"], reverse=True)
         return groups, order
 
     def _format(self, key, group):
         name, shiny_flag = key
         shiny = "✨ " if shiny_flag else ""
-        nick = f" ({group['nick']})" if group["nick"] else ""
         count = f" ×{group['count']}" if group["count"] > 1 else ""
         levels = group["levels"] or [1]
         lo, hi = min(levels), max(levels)
         level = f"Lv.{lo}" if lo == hi else f"Lv.{lo}–{hi}"
-        return f"{shiny}**{name}**{nick}{count} — {level}"
+        return f"{shiny}**{name}**{count} — {level}"
 
     async def _paginate(self, ctx, title, lines, footer=None, per_page=5):
         if not lines:
@@ -105,8 +102,7 @@ class Bag(commands.Cog):
                 if not mon.get("shiny"):
                     continue
                 level = mon_level(user, mon)
-                nick = f" ({mon['nickname']})" if mon.get("nickname") else ""
-                lines.append(f"✨ **{mon['name']}**{nick} — Lv.{level}")
+                lines.append(f"✨ **{mon['name']}** — Lv.{level}")
             title = f"{ctx.author.display_name}'s Shinies"
             await self._paginate(ctx, title, lines or ["No shinies yet!"])
             return
@@ -161,8 +157,6 @@ class Bag(commands.Cog):
             found = regulars[0]
             level = mon_level(user, found)
             shiny = False
-        nick = found.get("nickname")
-        display = nick if nick else found["name"]
         types = ", ".join(TYPES.get(found["name"], ["???"]))
         parts = []
         if regulars:
@@ -172,7 +166,7 @@ class Bag(commands.Cog):
         owned = ", ".join(parts) if parts else "0"
 
         embed = discord.Embed(
-            title=f"{'✨ ' if shiny else ''}{display}",
+            title=f"{'✨ ' if shiny else ''}{found['name']}",
             description=(
                 f"**{found['name']}** — Level {level}\n"
                 f"Dex #{found.get('dex', '?')}\n"
@@ -184,39 +178,6 @@ class Bag(commands.Cog):
         if found.get("dex"):
             embed.set_image(url=get_sprite(found["dex"], shiny))
         await ctx.send(embed=embed)
-
-    @commands.command()
-    async def nickname(self, ctx, *, args: str = None):
-        if not args:
-            await ctx.send("Usage: `!nickname <pokemon> <name>` or `!nickname <pokemon> clear`")
-            return
-        user = storage.ensure_user(ctx.author.id)
-        parts = args.split()
-        mon = None
-        nick_parts = None
-        for size in range(len(parts) - 1, 0, -1):
-            mon = find_owned(user, " ".join(parts[:size]))
-            if mon:
-                nick_parts = parts[size:]
-                break
-        if not mon or not nick_parts:
-            await ctx.send("Usage: `!nickname <pokemon> <name>` or `!nickname <pokemon> clear`")
-            return
-        if storage.mon_offered(mon):
-            await ctx.send("That Pokémon is offered in a trade. `!cancel` the trade first.")
-            return
-        nick = " ".join(nick_parts)
-        if nick.lower() == "clear":
-            mon["nickname"] = None
-            storage.save()
-            await ctx.send(f"Cleared the nickname on **{mon['name']}**.")
-            return
-        if len(nick) > 32:
-            await ctx.send("Nicknames can be 32 characters max.")
-            return
-        mon["nickname"] = nick
-        storage.save()
-        await ctx.send(f"**{mon['name']}** is now nicknamed **{nick}**.")
 
 
 async def setup(bot):
