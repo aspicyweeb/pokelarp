@@ -462,6 +462,39 @@ FLEE_LINES = (
     "We're out.",
 )
 
+WEATHER_CARDS = {
+    "rain": {
+        "title": "It's raining",
+        "line": "Water moves hit harder. Fire moves are weaker.",
+        "color": 0x5B8DEF,
+        "cast": "It started to rain!",
+        "again": "The rain kept falling.",
+        "stop": "The rain stopped.",
+    },
+    "sun": {
+        "title": "The sunlight is harsh",
+        "line": "Fire moves hit harder. Water moves are weaker.",
+        "color": 0xF7C948,
+        "cast": "The sunlight turned harsh!",
+        "again": "The sun stayed high.",
+        "stop": "The sunlight faded.",
+    },
+    "sand": {
+        "title": "A sandstorm kicked up",
+        "line": "Anything not Rock, Ground, or Steel takes a little damage.",
+        "color": 0xE2BF65,
+        "cast": "A sandstorm kicked up!",
+        "again": "The sand kept swirling.",
+        "stop": "The sandstorm died down.",
+    },
+}
+
+WEATHER_BY_MOVE = {
+    "rain dance": "rain",
+    "sunny day": "sun",
+    "sandstorm": "sand",
+}
+
 
 def try_learn_move(mon) -> str | None:
     all_moves = list(mon.get("moves") or [])
@@ -706,11 +739,21 @@ class BattleView(discord.ui.View):
         choice = choices[idx]
         old_name = self._bring_in(is_player, choice)
         log = f"**{old_name}**, come back!\nGo, **{choice['name']}**!\n"
+        wlog, ended = await self._finish_round()
+        log += wlog
+        if ended:
+            self._persist()
+            await interaction.response.edit_message(**self._end_kwargs(log))
+            self.stop()
+            return
         ended = False
         if not b.get("opponent_id"):
             if is_player and b["opponent_hp"] > 0 and b["player_hp"] > 0:
                 blog, ended = await self._run_side(False, random.choice(get_moves(b["opponent_mon"])))
                 log += blog
+                if not ended:
+                    wlog, ended = await self._finish_round()
+                    log += wlog
         else:
             self.current_turn = b["opponent_id"] if is_player else b["player_id"]
         if ended:
@@ -745,16 +788,30 @@ class BattleView(discord.ui.View):
         aname = attacker["name"]
         dname = defender["name"]
 
-        if key == "rest" or key in HEAL_HALF:
+        if key == "rest" or key.replace(" ", "-") in HEAL_HALF:
             atk_hp = "player_hp" if attacker_is_player else "opponent_hp"
             mx = max_hp(attacker)
             if key == "rest":
                 b[atk_hp] = mx
                 self._set_major(attacker_is_player, "sleep")
                 return f"**{aname}** used **{move}** and fell asleep!\n", False
-            gained = min(mx - b[atk_hp], max(1, mx // 2))
+            frac = 2
+            if key.replace(" ", "-") in ("synthesis", "moonlight", "morning-sun"):
+                if b.get("weather") == "sun":
+                    frac = 1.5
+                elif b.get("weather") == "rain":
+                    frac = 4
+            gained = min(mx - b[atk_hp], max(1, int(mx / frac)))
             b[atk_hp] += max(0, gained)
             return f"**{aname}** used **{move}**! (+{max(0, gained)} HP)\n", False
+
+        if key in WEATHER_BY_MOVE:
+            kind = WEATHER_BY_MOVE[key]
+            card = WEATHER_CARDS[kind]
+            line = card["again"] if b.get("weather") == kind else card["cast"]
+            b["weather"] = kind
+            b["weather_turns"] = 5
+            return f"**{aname}** used **{move}**!\n{line}\n", False
 
         if key == "haze":
             b["player_stages"] = blank_stages()
@@ -770,6 +827,18 @@ class BattleView(discord.ui.View):
         if category == "status" and not ailment and not stat_changes:
             return f"**{aname}** used **{move}**! Nothing happened.\n", False
 
+        weather = b.get("weather")
+        if key == "thunder":
+            if weather == "rain":
+                acc = 100
+            elif weather == "sun":
+                acc = 50
+        if key == "solar beam":
+            if weather == "sun":
+                power = int(power * 1.5)
+            elif weather == "rain":
+                power = max(1, power // 2)
+
         if not self_boost and random.uniform(0, 100) > self._hit_chance(acc, attacker_is_player):
             return f"**{aname}** used **{move}**! It missed!\n", False
 
@@ -783,6 +852,16 @@ class BattleView(discord.ui.View):
             atk = get_attack_stat(attacker, category, self._stages_for(attacker_is_player), status)
             defense = get_defense_stat(defender, category, self._stages_for(not attacker_is_player))
             mult = eff * (1.5 if mtype in TYPES.get(attacker["name"], []) else 1.0)
+            if weather == "rain":
+                if mtype == "Water":
+                    mult *= 1.5
+                elif mtype == "Fire":
+                    mult *= 0.5
+            elif weather == "sun":
+                if mtype == "Fire":
+                    mult *= 1.5
+                elif mtype == "Water":
+                    mult *= 0.5
             dmg = calc_damage(attacker.get("level", 1), power, atk, defense, mult)
             b[hp_key] = max(0, b[hp_key] - dmg)
             log += f"({dmg} damage)\n"
@@ -956,6 +1035,54 @@ class BattleView(discord.ui.View):
             return log + extra, ended
         return log, False
 
+    async def _sand_hit(self, is_player: bool) -> str:
+        b = self.battle
+        mon = b["player_mon"] if is_player else b["opponent_mon"]
+        hp_key = "player_hp" if is_player else "opponent_hp"
+        if b[hp_key] <= 0:
+            return ""
+        types = set(TYPES.get(mon["name"], ["Normal"]))
+        if types & {"Rock", "Ground", "Steel"}:
+            return ""
+        dmg = max(1, max_hp(mon) // 16)
+        b[hp_key] = max(0, b[hp_key] - dmg)
+        return f"**{mon['name']}** is buffeted by the sandstorm! ({dmg})\n"
+
+    async def _tick_weather(self):
+        b = self.battle
+        kind = b.get("weather")
+        if not kind:
+            return "", False
+        log = ""
+        if kind == "sand":
+            for is_player in (True, False):
+                hit = await self._sand_hit(is_player)
+                if not hit:
+                    continue
+                log += hit
+                hp = b["player_hp"] if is_player else b["opponent_hp"]
+                if hp <= 0:
+                    extra, ended = await self._resolve_faint(is_player)
+                    log += extra
+                    if ended:
+                        return log, True
+        b["weather_turns"] = int(b.get("weather_turns") or 0) - 1
+        if b["weather_turns"] <= 0:
+            log += WEATHER_CARDS[kind]["stop"] + "\n"
+            b["weather"] = None
+            b["weather_turns"] = 0
+        return log, False
+
+    async def _finish_round(self):
+        b = self.battle
+        b["round_phase"] = int(b.get("round_phase") or 0) + 1
+        if b["round_phase"] < 2:
+            return "", False
+        b["round_phase"] = 0
+        if b["player_hp"] <= 0 or b["opponent_hp"] <= 0:
+            return "", False
+        return await self._tick_weather()
+
     async def do_turn(self, interaction: discord.Interaction, move: str, side: str):
         b = self.battle
         is_player = side == "p"
@@ -970,9 +1097,23 @@ class BattleView(discord.ui.View):
             await interaction.response.edit_message(**self._end_kwargs(log))
             self.stop()
             return
+        wlog, ended = await self._finish_round()
+        log += wlog
+        if ended:
+            self._persist()
+            await interaction.response.edit_message(**self._end_kwargs(log))
+            self.stop()
+            return
         if not b.get("opponent_id") and is_player and b["opponent_hp"] > 0 and b["player_hp"] > 0:
             blog, ended = await self._run_side(False, random.choice(get_moves(b["opponent_mon"])))
             log += blog
+            if ended:
+                self._persist()
+                await interaction.response.edit_message(**self._end_kwargs(log))
+                self.stop()
+                return
+            wlog, ended = await self._finish_round()
+            log += wlog
             if ended:
                 self._persist()
                 await interaction.response.edit_message(**self._end_kwargs(log))
@@ -1136,13 +1277,28 @@ class BattleView(discord.ui.View):
             "freeze": " FRZ",
         }.get(status.get("name"), "")
 
+    def weather_card(self):
+        kind = self.battle.get("weather")
+        if not kind or kind not in WEATHER_CARDS:
+            return None
+        card = WEATHER_CARDS[kind]
+        turns = int(self.battle.get("weather_turns") or 0)
+        word = "turn" if turns == 1 else "turns"
+        embed = discord.Embed(title=card["title"], description=card["line"], color=card["color"])
+        embed.set_footer(text=f"{turns} {word} left")
+        return embed
+
     def make_embeds(self):
         b = self.battle
         you = mon_card(b["player_mon"], b["player_hp"], who=b.get("player_name") or "You")
         them = mon_card(b["opponent_mon"], b["opponent_hp"], who=b.get("opponent_name") or "Foe")
         you.description += self._status_tag(True)
         them.description += self._status_tag(False)
-        return [you, them]
+        cards = [you, them]
+        sky = self.weather_card()
+        if sky:
+            cards.insert(0, sky)
+        return cards
 
 
 class Battle(commands.Cog):
@@ -1188,12 +1344,16 @@ class Battle(commands.Cog):
             "opponent_confusion": 0,
             "player_seeded": False,
             "opponent_seeded": False,
+            "weather": None,
+            "weather_turns": 0,
+            "round_phase": 0,
         }
         view = BattleView(battle)
         player_first = speed_stat(player_mon) >= speed_stat(opp_mon)
         opening = ""
         if not opponent_id and not player_first:
             opening, fainted = view._apply_move(False, random.choice(get_moves(opp_mon)))
+            view.battle["round_phase"] = 1
             if fainted:
                 extra, ended = await view._resolve_faint(defender_is_player=True)
                 opening += extra
