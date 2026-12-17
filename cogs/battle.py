@@ -102,6 +102,15 @@ def find_real_mon(user, mon):
     return mon
 
 
+def hp_bar(current: int, maximum: int) -> str:
+    if maximum <= 0:
+        return "0/0"
+    current = max(0, current)
+    if current <= 0:
+        return f"Fainted ({current}/{maximum})"
+    return f"{current}/{maximum}"
+
+
 # ---------------------------------------------------------------------------
 # Challenge View
 # ---------------------------------------------------------------------------
@@ -169,8 +178,9 @@ class BattleView(discord.ui.View):
         mon = self.battle["player_mon"] if is_player else self.battle["opponent_mon"]
         prefix = "p" if is_player else "o"
         moves = get_moves(mon)
+        style = discord.ButtonStyle.success if is_player else discord.ButtonStyle.secondary
         for i, move in enumerate(moves):
-            btn = discord.ui.Button(label=move, style=discord.ButtonStyle.primary, custom_id=f"{prefix}_{i}")
+            btn = discord.ui.Button(label=move, style=style, custom_id=f"{prefix}_{i}")
             btn.callback = self.move_callback
             self.add_item(btn)
         flee = discord.ui.Button(label="Flee", style=discord.ButtonStyle.danger, custom_id="flee")
@@ -252,7 +262,7 @@ class BattleView(discord.ui.View):
 
         self.make_buttons()
         embed = self.make_embed()
-        turn_msg = "Your turn." if self.current_turn == interaction.user.id else "Opponent's turn."
+        turn_msg = "**Your turn** — pick a move" if self.current_turn == interaction.user.id else "**Opponent's turn**"
         await interaction.response.edit_message(content=log + turn_msg, embed=embed, view=self)
 
     def _save_hp(self, user_id, mon, hp):
@@ -296,15 +306,17 @@ class BattleView(discord.ui.View):
         b = self.battle
         p = b["player_mon"]
         o = b["opponent_mon"]
+        p_max = max_hp(p)
+        o_max = max_hp(o)
         embed = discord.Embed(title="Battle", color=0xFF69B4)
         embed.add_field(
             name=f"{p['name']} (Lv.{p.get('level', 1)})",
-            value=f"HP: {b['player_hp']}/{max_hp(p)}",
+            value=f"HP: {hp_bar(b['player_hp'], p_max)}",
             inline=True,
         )
         embed.add_field(
             name=f"{o['name']} (Lv.{o.get('level', 1)})",
-            value=f"HP: {b['opponent_hp']}/{max_hp(o)}",
+            value=f"HP: {hp_bar(b['opponent_hp'], o_max)}",
             inline=True,
         )
         return embed
@@ -346,7 +358,7 @@ class Battle(commands.Cog):
         view.make_buttons()
         embed = view.make_embed()
         msg = await channel.send(
-            f"**{player_mon['name']}** vs **{opp_name}'s {opp_mon['name']}**",
+            f"**{player_mon['name']}** vs **{opp_name}'s {opp_mon['name']}**\n**Your turn** — pick a move",
             embed=embed,
             view=view,
         )
@@ -441,6 +453,23 @@ class Battle(commands.Cog):
             ctx.author.display_name,
             opponent_id=ctx.author.id,
         )
+
+    @commands.command()
+    async def hp(self, ctx, *, name: str = None):
+        """Check current HP of a Pokémon. !hp wartortle"""
+        if not name:
+            await ctx.send("Usage: `!hp <pokemon>`")
+            return
+        user = storage.ensure_user(ctx.author.id)
+        mon = find_owned(user, name)
+        if not mon:
+            await ctx.send(f"You don't have a {name}.")
+            return
+        maxhp = max_hp(mon)
+        current = mon.get("current_hp")
+        if current is None:
+            current = maxhp
+        await ctx.send(f"**{mon['name']}** — HP: **{hp_bar(current, maxhp)}**")
 
 
 async def setup(bot):
