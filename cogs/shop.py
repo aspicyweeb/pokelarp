@@ -23,7 +23,9 @@ PRICES = {
     "stone": 150,
     "charm": 200,
     "masterball": 500,
+    "potion": 40,
 }
+
 ITEM_NAMES = {
     "ball": "Poké Ball",
     "greatball": "Great Ball",
@@ -33,18 +35,23 @@ ITEM_NAMES = {
     "stone": "Evolution Stone",
     "charm": "Shiny Charm",
     "masterball": "Master Ball",
+    "potion": "Potion",
 }
+
 BALL_WINDOW = timedelta(minutes=5)
 GREAT_WINDOW = timedelta(minutes=15)
+
 LEGENDARIES = {
     "Mew", "Mewtwo", "Articuno", "Zapdos", "Moltres",
     "Raikou", "Entei", "Suicune", "Lugia", "Ho-Oh", "Celebi",
 }
+
 LURE_TYPES = {
     "normal", "fire", "water", "grass", "electric", "ice", "fighting",
     "poison", "ground", "flying", "psychic", "bug", "rock", "ghost",
     "dragon", "dark", "steel", "fairy",
 }
+
 CHARM_CATCHES = 10
 CANDY_LEVELS = 5
 
@@ -71,21 +78,19 @@ class Shop(commands.Cog):
         embed.add_field(name="Great Ball — 100", value="`!buy greatball`\nlate catch, 15 min", inline=True)
         embed.add_field(name="Lure — 100", value="`!buy lure`\n`!lure` spawns one now", inline=True)
         embed.add_field(name="Type Lure — 200", value="`!buy typelure`\n`!lure fire`", inline=True)
-        embed.add_field(name="Rare Candy — 75", value="`!buy candy`\n`!candy <pokemon>`\n+5 levels, evolves at 25", inline=True)
+        embed.add_field(name="Rare Candy — 75", value="`!buy candy`\n`!candy <pokemon>`\n+5 levels", inline=True)
         embed.add_field(name="Evolution Stone — 150", value="`!buy stone`\n`!stone <pokemon>`", inline=True)
-        embed.add_field(name="Shiny Charm — 200", value="`!buy charm`\n`!charm`\nnext 10 catches are 5% shiny", inline=True)
-        embed.add_field(
-            name="Master Ball — 500",
-            value="`!buy masterball`\nrequired for a legendary\nonly one person can catch it",
-            inline=True,
-        )
+        embed.add_field(name="Shiny Charm — 200", value="`!buy charm`\n`!charm`\nnext 10 catches 5% shiny", inline=True)
+        embed.add_field(name="Master Ball — 500", value="`!buy masterball`\nrequired for legendaries", inline=True)
+        embed.add_field(name="Potion — 40", value="`!buy potion`\n`!potion <pokemon>`\nfull heal", inline=True)
         embed.set_thumbnail(url="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png")
         await ctx.send(embed=embed)
 
     @commands.command()
     async def buy(self, ctx, item: str = None):
         if not item or item.lower() not in PRICES:
-            await ctx.send("Usage: `!buy ball|greatball|lure|typelure|candy|stone|charm|masterball`")
+            items = "|".join(PRICES.keys())
+            await ctx.send(f"Usage: `!buy {items}`")
             return
         item = item.lower()
         user = storage.ensure_user(ctx.author.id)
@@ -110,6 +115,30 @@ class Shop(commands.Cog):
     def _refund(self, user, item):
         user.setdefault("inventory", {})[item] = user["inventory"].get(item, 0) + 1
 
+    @commands.command()
+    async def potion(self, ctx, *, name: str = None):
+        """Fully heal a Pokémon."""
+        if not name:
+            await ctx.send("Usage: `!potion <pokemon>`")
+            return
+        user = storage.ensure_user(ctx.author.id)
+        mon = find_owned(user, name)
+        if not mon:
+            await ctx.send(f"You don't have a {name}.")
+            return
+        if not self._take_item(user, "potion"):
+            await ctx.send("You don't have a Potion. `!buy potion`")
+            return
+
+        # Clear any heal timer and mark as full HP
+        mon.pop("heal_until", None)
+        mon["current_hp"] = None  # None = full HP (calculated on the fly)
+        storage.save()
+        await ctx.send(f"**{mon['name']}** was fully healed!")
+
+    # ------------------------------------------------------------------
+    # Existing commands (unchanged)
+    # ------------------------------------------------------------------
     @commands.command()
     async def candy(self, ctx, *, name: str = None):
         if not name:
