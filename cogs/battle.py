@@ -1,11 +1,16 @@
 """
-Pokelarp battle cog – closer to real Pokémon battles.
+Pokelarp battle cog with teams.
 
 Commands:
+  !battle bot              — fight bot with first healthy team mon (or name one)
   !battle bot <pokemon>
+  !battle @user            — challenge with first healthy team mon
   !battle @user <pokemon>
   !pick <pokemon>
   !pick fav <pokemon>
+  !team / !team add / !team remove / !team clear
+  !hp <pokemon>
+  !fainted
 """
 
 import math
@@ -15,7 +20,7 @@ from discord.ext import commands
 
 import cogs as storage
 from cogs import (
-    find_owned, mon_level, TYPES, BASE_STATS,
+    find_owned, TYPES, BASE_STATS,
     POKEMON, NAME_TO_DEX, add_xp,
 )
 
@@ -72,16 +77,24 @@ def calc_damage(level: int, power: int, atk: int, defense: int) -> int:
 
 def get_attack_stat(mon, category: str) -> int:
     stats = mon.get("stats", {})
-    if category == "special":
-        return stats.get("spa", 50)
-    return stats.get("atk", 50)
+    return stats.get("spa", 50) if category == "special" else stats.get("atk", 50)
 
 
 def get_defense_stat(mon, category: str) -> int:
     stats = mon.get("stats", {})
-    if category == "special":
-        return stats.get("spd", 50)
-    return stats.get("def", 50)
+    return stats.get("spd", 50) if category == "special" else stats.get("def", 50)
+
+
+def is_fainted(mon) -> bool:
+    hp = mon.get("current_hp")
+    return hp is not None and hp <= 0
+
+
+def hp_bar(current: int, maximum: int) -> str:
+    current = max(0, current)
+    if current <= 0:
+        return f"Fainted ({current}/{maximum})"
+    return f"{current}/{maximum}"
 
 
 def try_learn_move(mon) -> str | None:
@@ -102,13 +115,14 @@ def find_real_mon(user, mon):
     return mon
 
 
-def hp_bar(current: int, maximum: int) -> str:
-    if maximum <= 0:
-        return "0/0"
-    current = max(0, current)
-    if current <= 0:
-        return f"Fainted ({current}/{maximum})"
-    return f"{current}/{maximum}"
+def get_first_healthy_team_mon(user):
+    team_ids = user.get("team", [])
+    mons = {m.get("id"): m for m in user.get("pokemon", []) if m.get("id")}
+    for mid in team_ids:
+        mon = mons.get(mid)
+        if mon and not is_fainted(mon):
+            return mon
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -215,6 +229,11 @@ class BattleView(discord.ui.View):
         defender = b["opponent_mon"] if is_player else b["player_mon"]
         def_hp_key = "opponent_hp" if is_player else "player_hp"
 
+        # Block if attacker is already fainted
+        if (is_player and b["player_hp"] <= 0) or (not is_player and b["opponent_hp"] <= 0):
+            await interaction.response.send_message("That Pokémon is fainted!", ephemeral=True)
+            return
+
         category, power = MOVE_DATA.get(move.lower(), ("physical", 40))
         atk = get_attack_stat(attacker, category)
         defense = get_defense_stat(defender, category)
@@ -237,7 +256,7 @@ class BattleView(discord.ui.View):
             self.stop()
             return
 
-        # Bot automatically moves if this is a bot fight
+        # Bot auto-move
         if not b.get("opponent_id") and is_player:
             o_mon = b["opponent_mon"]
             o_moves = get_moves(o_mon)
@@ -256,7 +275,6 @@ class BattleView(discord.ui.View):
                 self.stop()
                 return
 
-        # Switch turn only in real PvP
         if b.get("opponent_id"):
             self.current_turn = b["opponent_id"] if is_player else b["player_id"]
 
@@ -306,17 +324,15 @@ class BattleView(discord.ui.View):
         b = self.battle
         p = b["player_mon"]
         o = b["opponent_mon"]
-        p_max = max_hp(p)
-        o_max = max_hp(o)
         embed = discord.Embed(title="Battle", color=0xFF69B4)
         embed.add_field(
             name=f"{p['name']} (Lv.{p.get('level', 1)})",
-            value=f"HP: {hp_bar(b['player_hp'], p_max)}",
+            value=f"HP: {hp_bar(b['player_hp'], max_hp(p))}",
             inline=True,
         )
         embed.add_field(
             name=f"{o['name']} (Lv.{o.get('level', 1)})",
-            value=f"HP: {hp_bar(b['opponent_hp'], o_max)}",
+            value=f"HP: {hp_bar(b['opponent_hp'], max_hp(o))}",
             inline=True,
         )
         return embed
@@ -370,19 +386,23 @@ class Battle(commands.Cog):
         if not user.get("pokemon"):
             await ctx.send("You don't have any Pokémon.")
             return
-        if not args:
-            await ctx.send("Usage: `!battle bot <pokemon>` or `!battle @user <pokemon>`")
-            return
 
-        # Bot
+        # Bot fight
         if not ctx.message.mentions:
-            parts = args.split(maxsplit=1)
-            if parts[0].lower() != "bot" or len(parts) < 2:
-                await ctx.send("Usage: `!battle bot <pokemon>`")
-                return
-            mon = find_owned(user, parts[1])
+            pokemon_name = None
+            if args:
+                parts = args.split(maxsplit=1)
+                if parts[0].lower() == "bot":
+                    pokemon_name = parts[1] if len(parts) > 1 else None
+                else:
+                    await ctx.send("Usage: `!battle bot` or `!battle bot <pokemon>`")
+                    return
+            mon = find_owned(user, pokemon_name) if pokemon_name else get_first_healthy_team_mon(user)
             if not mon:
-                await ctx.send(f"You don't have a **{parts[1]}**.")
+                await ctx.send("No healthy Pokémon available. Name one or set a team with `!team add`.")
+                return
+            if is_fainted(mon):
+                await ctx.send(f"**{mon['name']}** is fainted! Heal it with `!potion {mon['name']}`.")
                 return
             opp = self._make_bot_mon(mon.get("level", 5))
             await self.start_battle(ctx.channel, ctx.author.id, mon, opp, "Bot")
@@ -391,19 +411,19 @@ class Battle(commands.Cog):
         # PvP
         opponent = ctx.message.mentions[0]
         if opponent.id == ctx.author.id or opponent.bot:
-            await ctx.send("Use `!battle bot <pokemon>` for bot fights.")
+            await ctx.send("Use `!battle bot` for bot fights.")
             return
 
         content = ctx.message.content
         after = content.split(">", 1)
         pokemon_name = after[1].strip() if len(after) > 1 else None
-        if not pokemon_name:
-            await ctx.send("You must pick a Pokémon.\nUsage: `!battle @user pikachu`")
-            return
 
-        mon = find_owned(user, pokemon_name)
+        mon = find_owned(user, pokemon_name) if pokemon_name else get_first_healthy_team_mon(user)
         if not mon:
-            await ctx.send(f"You don't have a **{pokemon_name}**.")
+            await ctx.send("You must pick a Pokémon or set a team.\nUsage: `!battle @user <pokemon>`")
+            return
+        if is_fainted(mon):
+            await ctx.send(f"**{mon['name']}** is fainted! Heal it first.")
             return
 
         view = ChallengeView(ctx.author.id, opponent, mon)
@@ -444,6 +464,10 @@ class Battle(commands.Cog):
                 await ctx.send(f"You don't have a **{name}**.")
                 return
 
+        if is_fainted(mon):
+            await ctx.send(f"**{mon['name']}** is fainted! Pick a different one.")
+            return
+
         self.pending.pop(ctx.author.id, None)
         await self.start_battle(
             data["channel"],
@@ -455,8 +479,67 @@ class Battle(commands.Cog):
         )
 
     @commands.command()
+    async def team(self, ctx, action: str = None, *, name: str = None):
+        user = storage.ensure_user(ctx.author.id)
+        team = user.setdefault("team", [])
+
+        if not action:
+            if not team:
+                await ctx.send("No team set. Use `!team add <pokemon>`")
+                return
+            mons = {m.get("id"): m for m in user.get("pokemon", []) if m.get("id")}
+            lines = []
+            for i, mid in enumerate(team, 1):
+                mon = mons.get(mid)
+                if not mon:
+                    continue
+                cur = mon.get("current_hp")
+                mx = max_hp(mon)
+                hp = "Fainted" if cur is not None and cur <= 0 else f"{cur or mx}/{mx}"
+                lines.append(f"{i}. **{mon['name']}** — {hp}")
+            embed = discord.Embed(title="Your Team", description="\n".join(lines) or "Empty", color=0xFF69B4)
+            await ctx.send(embed=embed)
+            return
+
+        action = action.lower()
+        if action == "clear":
+            user["team"] = []
+            storage.save()
+            await ctx.send("Team cleared.")
+            return
+
+        if action in ("add", "remove") and not name:
+            await ctx.send("Usage: `!team add <pokemon>` or `!team remove <pokemon>`")
+            return
+
+        mon = find_owned(user, name) if name else None
+        if not mon or not mon.get("id"):
+            await ctx.send(f"You don't have a {name}." if name else "Usage error.")
+            return
+
+        mid = mon["id"]
+        if action == "add":
+            if mid in team:
+                await ctx.send("Already on your team.")
+                return
+            if len(team) >= 6:
+                await ctx.send("Team is full (max 6).")
+                return
+            team.append(mid)
+            storage.save()
+            await ctx.send(f"Added **{mon['name']}** to your team.")
+        elif action == "remove":
+            if mid not in team:
+                await ctx.send("Not on your team.")
+                return
+            team.remove(mid)
+            storage.save()
+            await ctx.send(f"Removed **{mon['name']}** from your team.")
+        else:
+            await ctx.send("Usage: `!team` · `!team add <pokemon>` · `!team remove <pokemon>` · `!team clear`")
+
+    @commands.command()
     async def hp(self, ctx, *, name: str = None):
-        """Check current HP of a Pokémon. !hp wartortle"""
         if not name:
             await ctx.send("Usage: `!hp <pokemon>`")
             return
@@ -465,11 +548,31 @@ class Battle(commands.Cog):
         if not mon:
             await ctx.send(f"You don't have a {name}.")
             return
-        maxhp = max_hp(mon)
-        current = mon.get("current_hp")
-        if current is None:
-            current = maxhp
-        await ctx.send(f"**{mon['name']}** — HP: **{hp_bar(current, maxhp)}**")
+        mx = max_hp(mon)
+        cur = mon.get("current_hp")
+        if cur is None:
+            cur = mx
+        await ctx.send(f"**{mon['name']}** — HP: **{hp_bar(cur, mx)}**")
+
+    @commands.command()
+    async def fainted(self, ctx):
+        user = storage.ensure_user(ctx.author.id)
+        fainted = []
+        for mon in user.get("pokemon", []):
+            if is_fainted(mon):
+                mx = max_hp(mon)
+                fainted.append(f"**{mon['name']}** — Fainted ({mon.get('current_hp', 0)}/{mx})")
+        if not fainted:
+            await ctx.send("None of your Pokémon are fainted.")
+            return
+        embed = discord.Embed(
+            title=f"{ctx.author.display_name}'s Fainted Pokémon",
+            description="\n".join(fainted[:25]),
+            color=0xFF0000,
+        )
+        if len(fainted) > 25:
+            embed.set_footer(text=f"Showing 25 of {len(fainted)}")
+        await ctx.send(embed=embed)
 
 
 async def setup(bot):
