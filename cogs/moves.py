@@ -1,6 +1,6 @@
 """
 Backfills real level-up moves from PokeAPI onto every Pokémon.
-Run !backfillmoves once as owner.
+Run !backfillmoves once as an admin.
 """
 
 import asyncio
@@ -9,8 +9,12 @@ from discord.ext import commands
 import cogs as storage
 from cogs import POKEMON
 
-# Gen 1/2 version groups on PokeAPI
 GEN12_GROUPS = {"red-blue", "yellow", "gold-silver", "crystal"}
+
+
+def is_admin(ctx):
+    perms = getattr(ctx.author, "guild_permissions", None)
+    return bool(perms and perms.administrator)
 
 
 async def fetch_levelup_moves(session, name: str) -> list[str]:
@@ -27,9 +31,8 @@ async def fetch_levelup_moves(session, name: str) -> list[str]:
                     if detail["version_group"]["name"] in GEN12_GROUPS and detail["move_learn_method"]["name"] == "level-up":
                         moves.append(m["move"]["name"].replace("-", " ").title())
                         break
-            # unique, keep order
             seen = set()
-            return [x for x in moves if not (x in seen or seen.add(x))][:8]  # max 8 moves
+            return [x for x in moves if not (x in seen or seen.add(x))][:8]
     except Exception:
         return []
 
@@ -39,13 +42,17 @@ class Moves(commands.Cog):
         self.bot = bot
 
     @commands.command(name="backfillmoves")
-    @commands.is_owner()
     async def backfillmoves(self, ctx):
+        if not is_admin(ctx):
+            await ctx.send("Admins only.")
+            return
         await ctx.send("Fetching real level-up moves from PokeAPI…")
         names = set(POKEMON)
         for user in storage.data.get("users", {}).values():
+            if not isinstance(user, dict):
+                continue
             for mon in user.get("pokemon", []):
-                if mon.get("name"):
+                if isinstance(mon, dict) and mon.get("name"):
                     names.add(mon["name"])
 
         session = aiohttp.ClientSession()
@@ -55,11 +62,12 @@ class Moves(commands.Cog):
                 moves = await fetch_levelup_moves(session, name)
                 if not moves:
                     continue
-                # store on every mon of this species
                 for user in storage.data.get("users", {}).values():
+                    if not isinstance(user, dict):
+                        continue
                     for mon in user.get("pokemon", []):
-                        if mon.get("name") == name:
-                            mon["moves"] = moves
+                        if isinstance(mon, dict) and mon.get("name") == name:
+                            mon["moves"] = list(moves)
                             updated += 1
                 await asyncio.sleep(0.2)
             storage.save()
