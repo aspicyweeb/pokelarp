@@ -697,7 +697,8 @@ MOVES = {
     "withdraw": ("status", 0, "Water", 100, (('def', 1),), "", 0, 0),
     "wrap": ("physical", 15, "Normal", 90, (), "trap", 100, 0),
     "zap cannon": ("special", 120, "Electric", 50, (), "paralysis", 100, 0),
-}def calc_damage(level: int, power: int, atk: int, defense: int, mult: float = 1.0) -> int:
+}
+def calc_damage(level: int, power: int, atk: int, defense: int, mult: float = 1.0) -> int:
     if power <= 0:
         return 0
     ratio = atk / max(defense, 1)
