@@ -1,10 +1,10 @@
 """
-Pokelarp battle cog with teams.
+Pokelarp battle cog – teams, auto-switch, HP persistence.
 
 Commands:
-  !battle bot              — fight bot with first healthy team mon (or name one)
+  !battle bot
   !battle bot <pokemon>
-  !battle @user            — challenge with first healthy team mon
+  !battle @user
   !battle @user <pokemon>
   !pick <pokemon>
   !pick fav <pokemon>
@@ -24,15 +24,10 @@ from cogs import (
     POKEMON, NAME_TO_DEX, add_xp,
 )
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
 def max_hp(mon) -> int:
     base = mon.get("stats", {}).get("hp") or 50
     level = mon.get("level") or 1
     return math.floor((2 * base * level) / 100) + level + 10
-
 
 def get_moves(mon) -> list[str]:
     moves = mon.get("moves") or []
@@ -49,24 +44,15 @@ def get_moves(mon) -> list[str]:
     }
     return fallback.get(t, ["Tackle", "Scratch", "Growl", "Quick Attack"])
 
-
 MOVE_DATA = {
-    "tackle": ("physical", 40),
-    "scratch": ("physical", 40),
-    "quick attack": ("physical", 40),
-    "headbutt": ("physical", 70),
-    "slam": ("physical", 80),
-    "body slam": ("physical", 85),
-    "slash": ("physical", 70),
-    "ember": ("special", 40),
-    "water gun": ("special", 40),
-    "vine whip": ("physical", 45),
-    "thunder shock": ("special", 40),
-    "growl": ("status", 0),
-    "tail whip": ("status", 0),
-    "leer": ("status", 0),
+    "tackle": ("physical", 40), "scratch": ("physical", 40),
+    "quick attack": ("physical", 40), "headbutt": ("physical", 70),
+    "slam": ("physical", 80), "body slam": ("physical", 85),
+    "slash": ("physical", 70), "ember": ("special", 40),
+    "water gun": ("special", 40), "vine whip": ("physical", 45),
+    "thunder shock": ("special", 40), "growl": ("status", 0),
+    "tail whip": ("status", 0), "leer": ("status", 0),
 }
-
 
 def calc_damage(level: int, power: int, atk: int, defense: int) -> int:
     if power <= 0:
@@ -74,28 +60,23 @@ def calc_damage(level: int, power: int, atk: int, defense: int) -> int:
     damage = (((2 * level / 5 + 2) * power * (atk / max(defense, 1))) / 35) + 2
     return max(1, int(damage * random.uniform(0.85, 1.0)))
 
-
 def get_attack_stat(mon, category: str) -> int:
     stats = mon.get("stats", {})
     return stats.get("spa", 50) if category == "special" else stats.get("atk", 50)
-
 
 def get_defense_stat(mon, category: str) -> int:
     stats = mon.get("stats", {})
     return stats.get("spd", 50) if category == "special" else stats.get("def", 50)
 
-
 def is_fainted(mon) -> bool:
     hp = mon.get("current_hp")
     return hp is not None and hp <= 0
-
 
 def hp_bar(current: int, maximum: int) -> str:
     current = max(0, current)
     if current <= 0:
         return f"Fainted ({current}/{maximum})"
     return f"{current}/{maximum}"
-
 
 def try_learn_move(mon) -> str | None:
     all_moves = mon.get("moves") or []
@@ -107,27 +88,23 @@ def try_learn_move(mon) -> str | None:
         return None
     return random.choice(available)
 
-
 def find_real_mon(user, mon):
     for m in user.get("pokemon", []):
         if m.get("id") == mon.get("id"):
             return m
     return mon
 
-
-def get_first_healthy_team_mon(user):
+def get_next_healthy_team_mon(user, exclude_id=None):
+    """Return the next healthy team mon, skipping the excluded one."""
     team_ids = user.get("team", [])
     mons = {m.get("id"): m for m in user.get("pokemon", []) if m.get("id")}
     for mid in team_ids:
+        if mid == exclude_id:
+            continue
         mon = mons.get(mid)
         if mon and not is_fainted(mon):
             return mon
     return None
-
-
-# ---------------------------------------------------------------------------
-# Challenge View
-# ---------------------------------------------------------------------------
 
 class ChallengeView(discord.ui.View):
     def __init__(self, challenger_id: int, opponent: discord.Member, challenger_mon: dict, timeout=60):
@@ -169,11 +146,6 @@ class ChallengeView(discord.ui.View):
             return
         await interaction.response.edit_message(content="Challenge declined.", view=None)
         self.stop()
-
-
-# ---------------------------------------------------------------------------
-# Battle View
-# ---------------------------------------------------------------------------
 
 class BattleView(discord.ui.View):
     def __init__(self, battle: dict, timeout=180):
@@ -222,6 +194,13 @@ class BattleView(discord.ui.View):
         await interaction.response.edit_message(content="You fled!", view=None, embed=None)
         self.stop()
 
+    async def _try_switch(self, user_id: int, fainted_mon: dict) -> dict | None:
+        """Try to switch to the next healthy team mon. Returns the new mon or None."""
+        user = storage.data["users"].get(str(user_id))
+        if not user:
+            return None
+        return get_next_healthy_team_mon(user, exclude_id=fainted_mon.get("id"))
+
     async def do_turn(self, interaction: discord.Interaction, move: str, side: str):
         b = self.battle
         is_player = side == "p"
@@ -229,7 +208,6 @@ class BattleView(discord.ui.View):
         defender = b["opponent_mon"] if is_player else b["player_mon"]
         def_hp_key = "opponent_hp" if is_player else "player_hp"
 
-        # Block if attacker is already fainted
         if (is_player and b["player_hp"] <= 0) or (not is_player and b["opponent_hp"] <= 0):
             await interaction.response.send_message("That Pokémon is fainted!", ephemeral=True)
             return
@@ -243,20 +221,34 @@ class BattleView(discord.ui.View):
         log = f"**{attacker['name']}** used **{move}**! ({dmg} damage)\n"
 
         if b[def_hp_key] <= 0:
-            self._save_hp(b["player_id"], b["player_mon"], b["player_hp"])
-            if b.get("opponent_id"):
-                self._save_hp(b["opponent_id"], b["opponent_mon"], b["opponent_hp"])
-
+            # Save the fainted mon
             if is_player:
+                self._save_hp(b["player_id"], b["player_mon"], b["player_hp"])
+                if b.get("opponent_id"):
+                    self._save_hp(b["opponent_id"], b["opponent_mon"], b["opponent_hp"])
                 reward = await self.give_rewards(b)
                 log += f"**{defender['name']}** fainted! You win!\n{reward}"
+                await interaction.response.edit_message(content=log, view=None, embed=None)
+                self.stop()
+                return
             else:
+                # Player's mon fainted — try team switch
+                self._save_hp(b["player_id"], b["player_mon"], 0)
+                next_mon = await self._try_switch(b["player_id"], b["player_mon"])
+                if next_mon:
+                    b["player_mon"] = next_mon
+                    b["player_hp"] = next_mon.get("current_hp") if next_mon.get("current_hp") is not None else max_hp(next_mon)
+                    log += f"**{attacker['name']}** fainted! Switched to **{next_mon['name']}**!\n"
+                    self.make_buttons()
+                    embed = self.make_embed()
+                    await interaction.response.edit_message(content=log + "**Your turn** — pick a move", embed=embed, view=self)
+                    return
                 log += f"**{defender['name']}** fainted! You lose."
-            await interaction.response.edit_message(content=log, view=None, embed=None)
-            self.stop()
-            return
+                await interaction.response.edit_message(content=log, view=None, embed=None)
+                self.stop()
+                return
 
-        # Bot auto-move
+        # Bot auto-attack
         if not b.get("opponent_id") and is_player:
             o_mon = b["opponent_mon"]
             o_moves = get_moves(o_mon)
@@ -270,6 +262,15 @@ class BattleView(discord.ui.View):
 
             if b["player_hp"] <= 0:
                 self._save_hp(b["player_id"], b["player_mon"], 0)
+                next_mon = await self._try_switch(b["player_id"], b["player_mon"])
+                if next_mon:
+                    b["player_mon"] = next_mon
+                    b["player_hp"] = next_mon.get("current_hp") if next_mon.get("current_hp") is not None else max_hp(next_mon)
+                    log += f"**{b['player_mon']['name']}** fainted! Switched to **{next_mon['name']}**!\n"
+                    self.make_buttons()
+                    embed = self.make_embed()
+                    await interaction.response.edit_message(content=log + "**Your turn** — pick a move", embed=embed, view=self)
+                    return
                 log += f"**{b['player_mon']['name']}** fainted! You lose."
                 await interaction.response.edit_message(content=log, view=None, embed=None)
                 self.stop()
@@ -337,11 +338,6 @@ class BattleView(discord.ui.View):
         )
         return embed
 
-
-# ---------------------------------------------------------------------------
-# Cog
-# ---------------------------------------------------------------------------
-
 class Battle(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -387,7 +383,6 @@ class Battle(commands.Cog):
             await ctx.send("You don't have any Pokémon.")
             return
 
-        # Bot fight
         if not ctx.message.mentions:
             pokemon_name = None
             if args:
@@ -397,7 +392,7 @@ class Battle(commands.Cog):
                 else:
                     await ctx.send("Usage: `!battle bot` or `!battle bot <pokemon>`")
                     return
-            mon = find_owned(user, pokemon_name) if pokemon_name else get_first_healthy_team_mon(user)
+            mon = find_owned(user, pokemon_name) if pokemon_name else get_next_healthy_team_mon(user)
             if not mon:
                 await ctx.send("No healthy Pokémon available. Name one or set a team with `!team add`.")
                 return
@@ -408,7 +403,6 @@ class Battle(commands.Cog):
             await self.start_battle(ctx.channel, ctx.author.id, mon, opp, "Bot")
             return
 
-        # PvP
         opponent = ctx.message.mentions[0]
         if opponent.id == ctx.author.id or opponent.bot:
             await ctx.send("Use `!battle bot` for bot fights.")
@@ -418,7 +412,7 @@ class Battle(commands.Cog):
         after = content.split(">", 1)
         pokemon_name = after[1].strip() if len(after) > 1 else None
 
-        mon = find_owned(user, pokemon_name) if pokemon_name else get_first_healthy_team_mon(user)
+        mon = find_owned(user, pokemon_name) if pokemon_name else get_next_healthy_team_mon(user)
         if not mon:
             await ctx.send("You must pick a Pokémon or set a team.\nUsage: `!battle @user <pokemon>`")
             return
@@ -573,7 +567,6 @@ class Battle(commands.Cog):
         if len(fainted) > 25:
             embed.set_footer(text=f"Showing 25 of {len(fainted)}")
         await ctx.send(embed=embed)
-
 
 async def setup(bot):
     await bot.add_cog(Battle(bot))
