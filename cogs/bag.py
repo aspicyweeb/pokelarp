@@ -21,8 +21,7 @@ class Bag(commands.Cog):
             group = groups[key]
             group["count"] += 1
             group["levels"].append(mon_level(user, mon))
-        order = sorted(groups.keys(), key=lambda k: groups[k]["count"], reverse=True)
-        return groups, order
+        return groups
 
     def _format(self, key, group):
         name, shiny_flag = key
@@ -32,6 +31,20 @@ class Bag(commands.Cog):
         lo, hi = min(levels), max(levels)
         level = f"Lv.{lo}" if lo == hi else f"Lv.{lo}–{hi}"
         return f"{shiny}**{name}**{count} — {level}"
+
+    def _sort_order(self, groups, sort_by):
+        order = list(groups.keys())
+        if sort_by == "level":
+            return sorted(order, key=lambda k: max(groups[k]["levels"] or [1]), reverse=True)
+        if sort_by == "amount":
+            return sorted(order, key=lambda k: groups[k]["count"], reverse=True)
+        if sort_by == "type":
+            def type_key(k):
+                types = TYPES.get(k[0], ["???"])
+                return types[0] if types else "???"
+            return sorted(order, key=type_key)
+        # default: amount
+        return sorted(order, key=lambda k: groups[k]["count"], reverse=True)
 
     async def _paginate(self, ctx, title, lines, footer=None, per_page=5):
         if not lines:
@@ -78,7 +91,7 @@ class Bag(commands.Cog):
                 pass
 
     @commands.command()
-    async def bag(self, ctx, filter: str = None):
+    async def bag(self, ctx, filter: str = None, sort: str = None):
         user = storage.data.get("users", {}).get(str(ctx.author.id))
         if not user or not user.get("pokemon"):
             await ctx.send("You haven't caught any Pokémon yet!")
@@ -89,10 +102,22 @@ class Bag(commands.Cog):
         balls = user.get("inventory", {}).get("ball", 0)
         footer = f"\n\n**Coins:** {coins}\n**Poké Balls:** {balls}"
 
+        # !bag sort level / !bag sort amount / !bag sort type
+        sort_by = None
+        if filter and filter.lower() == "sort":
+            sort_by = (sort or "").lower()
+            if sort_by not in ("level", "amount", "type"):
+                await ctx.send("Usage: `!bag sort level` · `!bag sort amount` · `!bag sort type`")
+                return
+            filter = None
+
         if not filter or filter.lower() in ["all", "pokemon", "pkmn"]:
-            groups, order = self._group(user, pokemon)
+            groups = self._group(user, pokemon)
+            order = self._sort_order(groups, sort_by)
             lines = [self._format(key, groups[key]) for key in order]
             title = f"{ctx.author.display_name}'s Pokémon"
+            if sort_by:
+                title += f" (by {sort_by})"
             await self._paginate(ctx, title, lines, footer)
             return
 
@@ -122,14 +147,16 @@ class Bag(commands.Cog):
         else:
             type_names = {t.lower() for types in TYPES.values() for t in types}
             if filter.lower() not in type_names:
-                await ctx.send("Usage: `!bag` | `!bag shinies` | `!bag items` | `!bag fire`")
+                await ctx.send(
+                    "Usage: `!bag` · `!bag shinies` · `!bag items` · `!bag fire`\n"
+                    "`!bag sort level` · `!bag sort amount` · `!bag sort type`"
+                )
                 return
             target_type = filter.capitalize()
-            groups, order = self._group(user, pokemon)
-            lines = []
-            for key in order:
-                if target_type in TYPES.get(key[0], []):
-                    lines.append(self._format(key, groups[key]))
+            groups = self._group(user, pokemon)
+            order = [k for k in groups if target_type in TYPES.get(k[0], [])]
+            order = sorted(order, key=lambda k: groups[k]["count"], reverse=True)
+            lines = [self._format(key, groups[key]) for key in order]
             title = f"{ctx.author.display_name}'s {target_type} Types"
             await self._paginate(ctx, title, lines or [f"No {target_type} types yet!"])
             return
