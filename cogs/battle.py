@@ -1,11 +1,11 @@
 """
-Pokelarp battle cog.
+Pokelarp battle cog – closer to real Pokémon battles.
 
 Commands:
-  !battle bot <pokemon>          — fight a random bot Pokémon
-  !battle @user <pokemon>        — challenge another player
-  !pick <pokemon>                — accept a challenge with a Pokémon
-  !pick fav <pokemon>            — accept with a favorite of that species
+  !battle bot <pokemon>
+  !battle @user <pokemon>
+  !pick <pokemon>
+  !pick fav <pokemon>
 """
 
 import math
@@ -15,10 +15,9 @@ from discord.ext import commands
 
 import cogs as storage
 from cogs import (
-    find_owned, mon_level, get_sprite, TYPES, BASE_STATS,
+    find_owned, mon_level, TYPES, BASE_STATS,
     POKEMON, NAME_TO_DEX, add_xp,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -46,19 +45,44 @@ def get_moves(mon) -> list[str]:
     return fallback.get(t, ["Tackle", "Scratch", "Growl", "Quick Attack"])
 
 
-def calc_damage(attacker_level: int, move_power: int, atk: int, defense: int) -> int:
-    if move_power <= 0:
+# Rough category + power for common moves
+MOVE_DATA = {
+    "tackle": ("physical", 40),
+    "scratch": ("physical", 40),
+    "quick attack": ("physical", 40),
+    "headbutt": ("physical", 70),
+    "slam": ("physical", 80),
+    "body slam": ("physical", 85),
+    "slash": ("physical", 70),
+    "ember": ("special", 40),
+    "water gun": ("special", 40),
+    "vine whip": ("physical", 45),
+    "thunder shock": ("special", 40),
+    "growl": ("status", 0),
+    "tail whip": ("status", 0),
+    "leer": ("status", 0),
+}
+
+
+def calc_damage(level: int, power: int, atk: int, defense: int) -> int:
+    if power <= 0:
         return 0
-    damage = (((2 * attacker_level / 5 + 2) * move_power * (atk / max(defense, 1))) / 35) + 2
+    damage = (((2 * level / 5 + 2) * power * (atk / max(defense, 1))) / 35) + 2
     return max(1, int(damage * random.uniform(0.85, 1.0)))
 
 
-MOVE_POWER = {
-    "tackle": 40, "scratch": 40, "ember": 40, "water gun": 40,
-    "vine whip": 45, "thunder shock": 40, "quick attack": 40,
-    "headbutt": 70, "slam": 80, "body slam": 85, "slash": 70,
-    "growl": 0, "tail whip": 0, "leer": 0,
-}
+def get_attack_stat(mon, category: str) -> int:
+    stats = mon.get("stats", {})
+    if category == "special":
+        return stats.get("spa", 50)
+    return stats.get("atk", 50)
+
+
+def get_defense_stat(mon, category: str) -> int:
+    stats = mon.get("stats", {})
+    if category == "special":
+        return stats.get("spd", 50)
+    return stats.get("def", 50)
 
 
 def try_learn_move(mon) -> str | None:
@@ -67,13 +91,12 @@ def try_learn_move(mon) -> str | None:
         return None
     current = set(get_moves(mon))
     available = [m for m in all_moves if m not in current]
-    if not available or random.random() > 0.4:
+    if not available or random.random() > 0.35:
         return None
     return random.choice(available)
 
 
 def find_real_mon(user, mon):
-    """Find the actual mon object in the user's list by id."""
     for m in user.get("pokemon", []):
         if m.get("id") == mon.get("id"):
             return m
@@ -105,7 +128,7 @@ class ChallengeView(discord.ui.View):
         self.accepted = True
         await interaction.response.send_message(
             f"{self.opponent.mention}, which Pokémon do you want to use?\n"
-            f"`!pick <pokemon>` or `!pick fav <pokemon>`",
+            f"`!pick <pokemon>` or `!pick fav <pokemon>`"
         )
         cog = interaction.client.get_cog("Battle")
         if cog:
@@ -135,6 +158,7 @@ class BattleView(discord.ui.View):
         super().__init__(timeout=timeout)
         self.battle = battle
         self.message = None
+        self.current_turn = battle["player_id"]
 
     async def on_timeout(self):
         if self.message:
@@ -142,9 +166,12 @@ class BattleView(discord.ui.View):
 
     def make_buttons(self):
         self.clear_items()
-        moves = get_moves(self.battle["player_mon"])
+        is_player = self.current_turn == self.battle["player_id"]
+        mon = self.battle["player_mon"] if is_player else self.battle["opponent_mon"]
+        prefix = "p" if is_player else "o"
+        moves = get_moves(mon)
         for i, move in enumerate(moves):
-            btn = discord.ui.Button(label=move, style=discord.ButtonStyle.primary, custom_id=f"move_{i}")
+            btn = discord.ui.Button(label=move, style=discord.ButtonStyle.primary, custom_id=f"{prefix}_{i}")
             btn.callback = self.move_callback
             self.add_item(btn)
         flee = discord.ui.Button(label="Flee", style=discord.ButtonStyle.danger, custom_id="flee")
@@ -152,67 +179,83 @@ class BattleView(discord.ui.View):
         self.add_item(flee)
 
     async def move_callback(self, interaction: discord.Interaction):
-        if interaction.user.id != self.battle["player_id"]:
-            await interaction.response.send_message("Not your battle.", ephemeral=True)
+        if interaction.user.id != self.current_turn:
+            await interaction.response.send_message("Not your turn.", ephemeral=True)
             return
-        idx = int(interaction.data["custom_id"].split("_")[1])
-        moves = get_moves(self.battle["player_mon"])
+        custom_id = interaction.data["custom_id"]
+        if custom_id == "flee":
+            return
+        side, idx_str = custom_id.split("_")
+        idx = int(idx_str)
+        mon = self.battle["player_mon"] if side == "p" else self.battle["opponent_mon"]
+        moves = get_moves(mon)
         move = moves[idx] if idx < len(moves) else "Tackle"
-        await self.do_turn(interaction, move)
+        await self.do_turn(interaction, move, side)
 
     async def flee_callback(self, interaction: discord.Interaction):
-        if interaction.user.id != self.battle["player_id"]:
-            await interaction.response.send_message("Not your battle.", ephemeral=True)
+        if interaction.user.id != self.current_turn:
+            await interaction.response.send_message("Not your turn.", ephemeral=True)
             return
         await interaction.response.edit_message(content="You fled!", view=None, embed=None)
         self.stop()
 
-    async def do_turn(self, interaction: discord.Interaction, player_move: str):
+    async def do_turn(self, interaction: discord.Interaction, move: str, side: str):
         b = self.battle
-        p_mon = b["player_mon"]
-        o_mon = b["opponent_mon"]
+        is_player = side == "p"
+        attacker = b["player_mon"] if is_player else b["opponent_mon"]
+        defender = b["opponent_mon"] if is_player else b["player_mon"]
+        def_hp_key = "opponent_hp" if is_player else "player_hp"
 
-        power = MOVE_POWER.get(player_move.lower(), 45)
-        p_atk = p_mon.get("stats", {}).get("atk", 50)
-        o_def = o_mon.get("stats", {}).get("def", 50)
-        dmg = calc_damage(p_mon.get("level", 1), power, p_atk, o_def)
-        b["opponent_hp"] = max(0, b["opponent_hp"] - dmg)
-        log = f"**{p_mon['name']}** used **{player_move}**! ({dmg} damage)\n"
+        category, power = MOVE_DATA.get(move.lower(), ("physical", 40))
+        atk = get_attack_stat(attacker, category)
+        defense = get_defense_stat(defender, category)
+        dmg = calc_damage(attacker.get("level", 1), power, atk, defense)
 
-        if b["opponent_hp"] <= 0:
-            reward = await self.give_rewards(b)
-            log += f"**{o_mon['name']}** fainted! You win!\n{reward}"
+        b[def_hp_key] = max(0, b[def_hp_key] - dmg)
+        log = f"**{attacker['name']}** used **{move}**! ({dmg} damage)\n"
+
+        if b[def_hp_key] <= 0:
+            self._save_hp(b["player_id"], b["player_mon"], b["player_hp"])
+            if b.get("opponent_id"):
+                self._save_hp(b["opponent_id"], b["opponent_mon"], b["opponent_hp"])
+
+            if is_player:
+                reward = await self.give_rewards(b)
+                log += f"**{defender['name']}** fainted! You win!\n{reward}"
+            else:
+                log += f"**{defender['name']}** fainted! You lose."
             await interaction.response.edit_message(content=log, view=None, embed=None)
             self.stop()
             return
 
-        o_moves = get_moves(o_mon)
-        o_move = random.choice(o_moves)
-        o_power = MOVE_POWER.get(o_move.lower(), 45)
-        o_atk = o_mon.get("stats", {}).get("atk", 50)
-        p_def = p_mon.get("stats", {}).get("def", 50)
-        o_dmg = calc_damage(o_mon.get("level", 1), o_power, o_atk, p_def)
-        b["player_hp"] = max(0, b["player_hp"] - o_dmg)
-        log += f"**{o_mon['name']}** used **{o_move}**! ({o_dmg} damage)"
+        # Switch turn (only in real PvP)
+        if b.get("opponent_id"):
+            self.current_turn = b["opponent_id"] if is_player else b["player_id"]
 
-        if b["player_hp"] <= 0:
-            log += f"\n**{p_mon['name']}** fainted! You lose."
-            await interaction.response.edit_message(content=log, view=None, embed=None)
-            self.stop()
-            return
-
+        self.make_buttons()
         embed = self.make_embed()
-        await interaction.response.edit_message(content=log, embed=embed, view=self)
+        turn_msg = "Your turn." if self.current_turn == interaction.user.id else "Opponent's turn."
+        await interaction.response.edit_message(content=log + turn_msg, embed=embed, view=self)
+
+    def _save_hp(self, user_id, mon, hp):
+        if not mon.get("id"):
+            return
+        user = storage.data["users"].get(str(user_id))
+        if not user:
+            return
+        for m in user.get("pokemon", []):
+            if m.get("id") == mon.get("id"):
+                m["current_hp"] = hp
+                break
+        storage.save()
 
     async def give_rewards(self, battle: dict) -> str:
         user = storage.data["users"].get(str(battle["player_id"]))
         if not user:
             return ""
-
         real_mon = find_real_mon(user, battle["player_mon"])
-        xp_gain = 20 + (battle["opponent_mon"].get("level", 1) * 5)
+        xp_gain = 25 + (battle["opponent_mon"].get("level", 1) * 6)
         leveled, evolved = add_xp(user, real_mon, xp_gain)
-
         lines = [f"+{xp_gain} XP"]
         if leveled:
             lines.append(f"**{real_mon['name']}** grew to level **{real_mon.get('level')}**!")
@@ -228,7 +271,6 @@ class BattleView(discord.ui.View):
                     lines.append(f"It learned **{new_move}**!")
         if evolved:
             lines.append(f"It evolved into **{evolved}**!")
-
         storage.save()
         return "\n".join(lines)
 
@@ -272,24 +314,24 @@ class Battle(commands.Cog):
             },
         }
 
-    async def start_battle(self, channel, player_id, player_mon, opp_mon, opp_name):
+    async def start_battle(self, channel, player_id, player_mon, opp_mon, opp_name, opponent_id=None):
         battle = {
             "player_id": player_id,
             "player_mon": player_mon,
-            "player_hp": player_mon.get("current_hp") or max_hp(player_mon),
+            "player_hp": player_mon.get("current_hp") if player_mon.get("current_hp") is not None else max_hp(player_mon),
             "opponent_mon": opp_mon,
-            "opponent_hp": max_hp(opp_mon),
+            "opponent_hp": opp_mon.get("current_hp") if opp_mon.get("current_hp") is not None else max_hp(opp_mon),
             "opponent_name": opp_name,
+            "opponent_id": opponent_id,
         }
         view = BattleView(battle)
         view.make_buttons()
         embed = view.make_embed()
-        msg = await channel.send(
-            f"**{player_mon['name']}** vs **{opp_name}'s {opp_mon['name']}**\nChoose a move:",
+        await channel.send(
+            f"**{player_mon['name']}** vs **{opp_name}'s {opp_mon['name']}**",
             embed=embed,
             view=view,
         )
-        view.message = msg
 
     @commands.command()
     async def battle(self, ctx, *, args: str = None):
@@ -297,30 +339,28 @@ class Battle(commands.Cog):
         if not user.get("pokemon"):
             await ctx.send("You don't have any Pokémon.")
             return
-
         if not args:
             await ctx.send("Usage: `!battle bot <pokemon>` or `!battle @user <pokemon>`")
             return
 
-        # Bot fight
+        # Bot
         if not ctx.message.mentions:
             parts = args.split(maxsplit=1)
             if parts[0].lower() != "bot" or len(parts) < 2:
                 await ctx.send("Usage: `!battle bot <pokemon>`")
                 return
-            pokemon_name = parts[1]
-            player_mon = find_owned(user, pokemon_name)
-            if not player_mon:
-                await ctx.send(f"You don't have a **{pokemon_name}**.")
+            mon = find_owned(user, parts[1])
+            if not mon:
+                await ctx.send(f"You don't have a **{parts[1]}**.")
                 return
-            opp_mon = self._make_bot_mon(player_mon.get("level", 5))
-            await self.start_battle(ctx.channel, ctx.author.id, player_mon, opp_mon, "Bot")
+            opp = self._make_bot_mon(mon.get("level", 5))
+            await self.start_battle(ctx.channel, ctx.author.id, mon, opp, "Bot")
             return
 
         # PvP
         opponent = ctx.message.mentions[0]
         if opponent.id == ctx.author.id or opponent.bot:
-            await ctx.send("Use `!battle bot <pokemon>` for a bot fight.")
+            await ctx.send("Use `!battle bot <pokemon>` for bot fights.")
             return
 
         content = ctx.message.content
@@ -330,27 +370,20 @@ class Battle(commands.Cog):
             await ctx.send("You must pick a Pokémon.\nUsage: `!battle @user pikachu`")
             return
 
-        player_mon = find_owned(user, pokemon_name)
-        if not player_mon:
+        mon = find_owned(user, pokemon_name)
+        if not mon:
             await ctx.send(f"You don't have a **{pokemon_name}**.")
             return
 
-        opp_user = storage.ensure_user(opponent.id)
-        if not opp_user.get("pokemon"):
-            await ctx.send("That user has no Pokémon.")
-            return
-
-        view = ChallengeView(ctx.author.id, opponent, player_mon)
+        view = ChallengeView(ctx.author.id, opponent, mon)
         msg = await ctx.send(
-            f"{opponent.mention}, **{ctx.author.display_name}** challenges you to a battle with their **{player_mon['name']}**!\n"
-            f"Do you accept?",
+            f"{opponent.mention}, **{ctx.author.display_name}** challenges you with **{mon['name']}**!",
             view=view,
         )
         view.message = msg
 
     @commands.command()
     async def pick(self, ctx, *, args: str = None):
-        """!pick <pokemon>  or  !pick fav <pokemon>"""
         if ctx.author.id not in self.pending:
             await ctx.send("You don't have a pending challenge.")
             return
@@ -363,31 +396,31 @@ class Battle(commands.Cog):
 
         parts = args.split(maxsplit=1)
         use_fav = parts[0].lower() in ("fav", "favorite", "favs")
-        pokemon_name = parts[1] if use_fav and len(parts) > 1 else args
+        name = parts[1] if use_fav and len(parts) > 1 else args
 
         mon = None
         if use_fav:
             for m in user.get("pokemon", []):
-                if m.get("favorite") and m["name"].lower() == pokemon_name.lower():
+                if m.get("favorite") and m["name"].lower() == name.lower():
                     mon = m
                     break
             if not mon:
-                await ctx.send(f"You don't have a favorite **{pokemon_name}**.")
+                await ctx.send(f"You don't have a favorite **{name}**.")
                 return
         else:
-            mon = find_owned(user, pokemon_name)
+            mon = find_owned(user, name)
             if not mon:
-                await ctx.send(f"You don't have a **{pokemon_name}**.")
+                await ctx.send(f"You don't have a **{name}**.")
                 return
 
         self.pending.pop(ctx.author.id, None)
-
         await self.start_battle(
             data["channel"],
             data["challenger_id"],
             data["challenger_mon"],
             mon,
             ctx.author.display_name,
+            opponent_id=ctx.author.id,
         )
 
 
