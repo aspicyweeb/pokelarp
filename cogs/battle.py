@@ -45,7 +45,6 @@ def get_moves(mon) -> list[str]:
     return fallback.get(t, ["Tackle", "Scratch", "Growl", "Quick Attack"])
 
 
-# Rough category + power for common moves
 MOVE_DATA = {
     "tackle": ("physical", 40),
     "scratch": ("physical", 40),
@@ -228,7 +227,26 @@ class BattleView(discord.ui.View):
             self.stop()
             return
 
-        # Switch turn (only in real PvP)
+        # Bot automatically moves if this is a bot fight
+        if not b.get("opponent_id") and is_player:
+            o_mon = b["opponent_mon"]
+            o_moves = get_moves(o_mon)
+            o_move = random.choice(o_moves)
+            o_cat, o_power = MOVE_DATA.get(o_move.lower(), ("physical", 40))
+            o_atk = get_attack_stat(o_mon, o_cat)
+            p_def = get_defense_stat(b["player_mon"], o_cat)
+            o_dmg = calc_damage(o_mon.get("level", 1), o_power, o_atk, p_def)
+            b["player_hp"] = max(0, b["player_hp"] - o_dmg)
+            log += f"**{o_mon['name']}** used **{o_move}**! ({o_dmg} damage)\n"
+
+            if b["player_hp"] <= 0:
+                self._save_hp(b["player_id"], b["player_mon"], 0)
+                log += f"**{b['player_mon']['name']}** fainted! You lose."
+                await interaction.response.edit_message(content=log, view=None, embed=None)
+                self.stop()
+                return
+
+        # Switch turn only in real PvP
         if b.get("opponent_id"):
             self.current_turn = b["opponent_id"] if is_player else b["player_id"]
 
@@ -327,11 +345,12 @@ class Battle(commands.Cog):
         view = BattleView(battle)
         view.make_buttons()
         embed = view.make_embed()
-        await channel.send(
+        msg = await channel.send(
             f"**{player_mon['name']}** vs **{opp_name}'s {opp_mon['name']}**",
             embed=embed,
             view=view,
         )
+        view.message = msg
 
     @commands.command()
     async def battle(self, ctx, *, args: str = None):
