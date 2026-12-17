@@ -2,8 +2,10 @@
 Pokelarp battle cog.
 
 Commands:
-  !battle bot <pokemon>        — fight a random bot Pokémon
-  !battle @user <pokemon>      — challenge another player (they get to pick too)
+  !battle bot <pokemon>          — fight a random bot Pokémon
+  !battle @user <pokemon>        — challenge another player
+  !pick <pokemon>                — accept a challenge with a Pokémon
+  !pick fav <pokemon>            — accept with a favorite of that species
 """
 
 import math
@@ -70,8 +72,16 @@ def try_learn_move(mon) -> str | None:
     return random.choice(available)
 
 
+def find_real_mon(user, mon):
+    """Find the actual mon object in the user's list by id."""
+    for m in user.get("pokemon", []):
+        if m.get("id") == mon.get("id"):
+            return m
+    return mon
+
+
 # ---------------------------------------------------------------------------
-# Challenge View (opponent picks their Pokémon)
+# Challenge View
 # ---------------------------------------------------------------------------
 
 class ChallengeView(discord.ui.View):
@@ -95,10 +105,8 @@ class ChallengeView(discord.ui.View):
         self.accepted = True
         await interaction.response.send_message(
             f"{self.opponent.mention}, which Pokémon do you want to use?\n"
-            f"Reply with `!pick <pokemon>`",
-            ephemeral=False,
+            f"`!pick <pokemon>` or `!pick fav <pokemon>`",
         )
-        # Store pending challenge
         cog = interaction.client.get_cog("Battle")
         if cog:
             cog.pending[self.opponent.id] = {
@@ -197,26 +205,26 @@ class BattleView(discord.ui.View):
         await interaction.response.edit_message(content=log, embed=embed, view=self)
 
     async def give_rewards(self, battle: dict) -> str:
-        mon = battle["player_mon"]
         user = storage.data["users"].get(str(battle["player_id"]))
         if not user:
             return ""
 
+        real_mon = find_real_mon(user, battle["player_mon"])
         xp_gain = 20 + (battle["opponent_mon"].get("level", 1) * 5)
-        leveled, evolved = add_xp(user, mon, xp_gain)
+        leveled, evolved = add_xp(user, real_mon, xp_gain)
 
         lines = [f"+{xp_gain} XP"]
         if leveled:
-            lines.append(f"**{mon['name']}** grew to level **{mon.get('level')}**!")
-            new_move = try_learn_move(mon)
+            lines.append(f"**{real_mon['name']}** grew to level **{real_mon.get('level')}**!")
+            new_move = try_learn_move(real_mon)
             if new_move:
-                current = get_moves(mon)
+                current = get_moves(real_mon)
                 if len(current) >= 4:
                     old = random.choice(current)
-                    mon["moves"] = [new_move if m == old else m for m in mon.get("moves", [])]
+                    real_mon["moves"] = [new_move if m == old else m for m in real_mon.get("moves", [])]
                     lines.append(f"It forgot **{old}** and learned **{new_move}**!")
                 else:
-                    mon.setdefault("moves", []).append(new_move)
+                    real_mon.setdefault("moves", []).append(new_move)
                     lines.append(f"It learned **{new_move}**!")
         if evolved:
             lines.append(f"It evolved into **{evolved}**!")
@@ -249,7 +257,7 @@ class BattleView(discord.ui.View):
 class Battle(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.pending = {}  # opponent_id -> challenge data
+        self.pending = {}
 
     def _make_bot_mon(self, level: int):
         name = random.choice(POKEMON)
@@ -294,7 +302,7 @@ class Battle(commands.Cog):
             await ctx.send("Usage: `!battle bot <pokemon>` or `!battle @user <pokemon>`")
             return
 
-        # --- Bot fight ---
+        # Bot fight
         if not ctx.message.mentions:
             parts = args.split(maxsplit=1)
             if parts[0].lower() != "bot" or len(parts) < 2:
@@ -309,7 +317,7 @@ class Battle(commands.Cog):
             await self.start_battle(ctx.channel, ctx.author.id, player_mon, opp_mon, "Bot")
             return
 
-        # --- PvP challenge ---
+        # PvP
         opponent = ctx.message.mentions[0]
         if opponent.id == ctx.author.id or opponent.bot:
             await ctx.send("Use `!battle bot <pokemon>` for a bot fight.")
@@ -341,25 +349,39 @@ class Battle(commands.Cog):
         view.message = msg
 
     @commands.command()
-    async def pick(self, ctx, *, pokemon_name: str = None):
-        """Used by the challenged player to choose their Pokémon."""
+    async def pick(self, ctx, *, args: str = None):
+        """!pick <pokemon>  or  !pick fav <pokemon>"""
         if ctx.author.id not in self.pending:
             await ctx.send("You don't have a pending challenge.")
             return
-        if not pokemon_name:
-            await ctx.send("Usage: `!pick <pokemon>`")
+        if not args:
+            await ctx.send("Usage: `!pick <pokemon>` or `!pick fav <pokemon>`")
             return
 
-        data = self.pending.pop(ctx.author.id)
+        data = self.pending[ctx.author.id]
         user = storage.ensure_user(ctx.author.id)
-        mon = find_owned(user, pokemon_name)
-        if not mon:
-            await ctx.send(f"You don't have a **{pokemon_name}**.")
-            # Put the pending back so they can try again
-            self.pending[ctx.author.id] = data
-            return
 
-        challenger = self.bot.get_user(data["challenger_id"])
+        parts = args.split(maxsplit=1)
+        use_fav = parts[0].lower() in ("fav", "favorite", "favs")
+        pokemon_name = parts[1] if use_fav and len(parts) > 1 else args
+
+        mon = None
+        if use_fav:
+            for m in user.get("pokemon", []):
+                if m.get("favorite") and m["name"].lower() == pokemon_name.lower():
+                    mon = m
+                    break
+            if not mon:
+                await ctx.send(f"You don't have a favorite **{pokemon_name}**.")
+                return
+        else:
+            mon = find_owned(user, pokemon_name)
+            if not mon:
+                await ctx.send(f"You don't have a **{pokemon_name}**.")
+                return
+
+        self.pending.pop(ctx.author.id, None)
+
         await self.start_battle(
             data["channel"],
             data["challenger_id"],
