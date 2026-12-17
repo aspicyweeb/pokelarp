@@ -224,7 +224,6 @@ BASE_STATS = {
     "Dragonite": (91, 134, 95, 100, 100, 80),
     "Mewtwo": (106, 110, 90, 154, 90, 130),
     "Mew": (100, 100, 100, 100, 100, 100),
-    # Gen 2
     "Chikorita": (45, 49, 65, 49, 65, 45),
     "Bayleef": (60, 62, 80, 63, 80, 60),
     "Meganium": (80, 82, 100, 83, 100, 80),
@@ -328,7 +327,6 @@ BASE_STATS = {
 }
 
 EVO_MAP = {
-    # Level evolutions only. Stage 2 is included. Stone lines are not in here.
     'Bulbasaur': 'Ivysaur', 'Ivysaur': 'Venusaur',
     'Charmander': 'Charmeleon', 'Charmeleon': 'Charizard',
     'Squirtle': 'Wartortle', 'Wartortle': 'Blastoise',
@@ -363,7 +361,6 @@ EVO_MAP = {
 }
 
 STONE_EVOLUTIONS = {
-    # Real stones, trade evos, and friendship evos. No skipped stages.
     'Pikachu': 'Raichu', 'Clefairy': 'Clefable', 'Jigglypuff': 'Wigglytuff',
     'Vulpix': 'Ninetales', 'Growlithe': 'Arcanine',
     'Nidorina': 'Nidoqueen', 'Nidorino': 'Nidoking',
@@ -375,7 +372,6 @@ STONE_EVOLUTIONS = {
     'Onix': 'Steelix', 'Scyther': 'Scizor', 'Seadra': 'Kingdra', 'Porygon': 'Porygon2',
 }
 
-# Extra stone forms. Bare `!stone gloom` still uses STONE_EVOLUTIONS (Vileplume).
 BRANCH_EVOLUTIONS = {
     "Gloom": {"bellossom": "Bellossom"},
     "Poliwhirl": {"politoed": "Politoed"},
@@ -730,6 +726,7 @@ data = {
     "trades": {},
     "late_catches": {},
     "spawn_stats": {},
+    "species_stats": {},
 }
 
 def _empty():
@@ -741,6 +738,7 @@ def _empty():
         "trades": {},
         "late_catches": {},
         "spawn_stats": {},
+        "species_stats": {},
         "spawn_channels_seeded": False,
     }
 
@@ -770,6 +768,7 @@ def load():
     loaded.setdefault("trades", {})
     loaded.setdefault("late_catches", {})
     loaded.setdefault("spawn_stats", {})
+    loaded.setdefault("species_stats", {})
     legacy = loaded.get("current_spawn")
     if legacy and isinstance(legacy, dict) and not loaded["spawns"]:
         channel_id = legacy.get("channel_id")
@@ -777,6 +776,7 @@ def load():
             loaded["spawns"][str(channel_id)] = legacy
     loaded["current_spawn"] = None
     data = loaded
+    _apply_saved_species_stats()
     seeded = _seed_channels(save_now=False)
     migrated = _migrate_last_spawns()
     migrated_users = _migrate_users()
@@ -868,6 +868,32 @@ def _migrate_users():
                     changed = True
                     break
     return changed
+
+def set_species_base(name, stats):
+    block = {
+        "hp": int(stats["hp"]),
+        "atk": int(stats["atk"]),
+        "def": int(stats["def"]),
+        "spa": int(stats["spa"]),
+        "spd": int(stats["spd"]),
+        "spe": int(stats["spe"]),
+    }
+    BASE_STATS[name] = (block["hp"], block["atk"], block["def"], block["spa"], block["spd"], block["spe"])
+    data.setdefault("species_stats", {})[name] = block
+
+
+def _apply_saved_species_stats():
+    saved = data.get("species_stats") or {}
+    if not isinstance(saved, dict):
+        return
+    for name, block in saved.items():
+        if not isinstance(block, dict):
+            continue
+        try:
+            BASE_STATS[name] = tuple(int(block[key]) for key in ("hp", "atk", "def", "spa", "spd", "spe"))
+        except (KeyError, TypeError, ValueError):
+            continue
+
 
 def _migrate_stats():
     changed = False
