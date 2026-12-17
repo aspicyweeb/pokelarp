@@ -87,4 +87,4 @@ class Favorites(commands.Cog):
 
 
 async def setup(bot):
-    await bot.add_cog(Favorites(bot))
+    await bot.add_cog(Favorites(bot)) 
