@@ -1,12 +1,11 @@
 """
 Pokelarp stats cog.
 - !stats <pokemon>          → show calculated battle stats
-- !backfillstats            → owner-only, pull real base stats from PokeAPI
-                               and write them onto every existing mon + future spawns
+- !backfillstats            → admin, pull real base stats from PokeAPI
+                               and write them onto every existing mon + the save file
 """
 
 import asyncio
-import math
 import aiohttp
 import discord
 from discord.ext import commands
@@ -19,23 +18,11 @@ from cogs import (
     mon_level,
     get_sprite,
     TYPES,
+    set_species_base,
+    ensure_spread,
+    calc_battle_stat,
 )
 
-
-# ---------------------------------------------------------------------------
-# Stat calculation (Gen 3+ formula, 0 IV / 0 EV / neutral nature)
-# ---------------------------------------------------------------------------
-
-def calc_stat(base: int, level: int, is_hp: bool = False) -> int:
-    inner = math.floor((2 * base) * level / 100)
-    if is_hp:
-        return inner + level + 10
-    return inner + 5
-
-
-# ---------------------------------------------------------------------------
-# PokeAPI fetch
-# ---------------------------------------------------------------------------
 
 STAT_MAP = {
     "hp": "hp",
@@ -47,6 +34,11 @@ STAT_MAP = {
 }
 
 
+def is_admin(ctx):
+    perms = getattr(ctx.author, "guild_permissions", None)
+    return bool(perms and perms.administrator)
+
+
 async def fetch_base_stats(session: aiohttp.ClientSession, name: str) -> dict | None:
     slug = (
         name.lower()
@@ -56,12 +48,6 @@ async def fetch_base_stats(session: aiohttp.ClientSession, name: str) -> dict | 
         .replace("'", "")
         .replace(" ", "-")
     )
-    # common special cases
-    if slug in ("nidoran-f", "nidoran-m", "mr-mime", "farfetchd"):
-        pass  # already correct
-    elif "nidoran" in slug:
-        slug = slug.replace("nidoran", "nidoran-")
-
     url = f"https://pokeapi.co/api/v2/pokemon/{slug}"
     try:
         async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
@@ -78,17 +64,10 @@ async def fetch_base_stats(session: aiohttp.ClientSession, name: str) -> dict | 
         return None
 
 
-# ---------------------------------------------------------------------------
-# Cog
-# ---------------------------------------------------------------------------
-
 class Stats(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    # ------------------------------------------------------------------
-    # !stats
-    # ------------------------------------------------------------------
     @commands.command(name="stats", aliases=["battlestats", "bstats"])
     async def stats_cmd(self, ctx, *, name: str = None):
         """Show calculated battle stats for one of your Pokémon."""
@@ -108,6 +87,8 @@ class Stats(commands.Cog):
 
         level = mon_level(user, found)
         shiny = found.get("shiny", False)
+        if ensure_spread(found):
+            storage.save()
         base = found.get("stats") or {}
 
         if not base:
@@ -116,17 +97,20 @@ class Stats(commands.Cog):
                 "hp": tup[0], "atk": tup[1], "def": tup[2],
                 "spa": tup[3], "spd": tup[4], "spe": tup[5],
             }
+            found["stats"] = dict(base)
 
         order = ["hp", "atk", "def", "spa", "spd", "spe"]
         labels = ["HP", "Atk", "Def", "SpA", "SpD", "Spe"]
 
-        lines = ["```", "Stat   Base   Final", "──────────────────"]
+        lines = ["```", "Stat  Base   IV   EV  Final", "─────────────────────────"]
         for key, label in zip(order, labels):
             b = base.get(key, 0)
-            final = calc_stat(b, level, is_hp=(key == "hp"))
-            lines.append(f"{label:<5}  {b:>4}   {final:>5}")
+            iv = int(found["ivs"].get(key, 0))
+            ev = int(found["evs"].get(key, 0))
+            final = calc_battle_stat(found, key, level)
+            lines.append(f"{label:<4} {b:>4}  {iv:>3}  {ev:>3}  {final:>5}")
         lines.append("```")
-        lines.append(f"*Level {level} • 0 IVs / 0 EVs / Neutral nature*")
+        lines.append(f"*Level {level} • Neutral nature*")
 
         types = ", ".join(TYPES.get(found["name"], ["???"]))
 
@@ -144,21 +128,21 @@ class Stats(commands.Cog):
 
         await ctx.send(embed=embed)
 
-    # ------------------------------------------------------------------
-    # !backfillstats (owner only)
-    # ------------------------------------------------------------------
     @commands.command(name="backfillstats")
-    @commands.is_owner()
     async def backfillstats(self, ctx):
-        """Pull real base stats from PokeAPI onto every existing mon and future spawns."""
+        """Pull real base stats from PokeAPI onto every existing mon and the save file."""
+        if not is_admin(ctx):
+            await ctx.send("Admins only.")
+            return
         await ctx.send("Starting backfill from PokeAPI… this may take a minute.")
 
-        names = set()
+        names = set(POKEMON)
         for user in storage.data.get("users", {}).values():
+            if not isinstance(user, dict):
+                continue
             for mon in user.get("pokemon", []):
-                if mon.get("name"):
+                if isinstance(mon, dict) and mon.get("name"):
                     names.add(mon["name"])
-        names.update(POKEMON)
 
         updated = 0
         failed = []
@@ -171,18 +155,15 @@ class Stats(commands.Cog):
                     failed.append(name)
                     continue
 
-                # update global BASE_STATS so future new_mon() calls get it
-                BASE_STATS[name] = (
-                    stats["hp"], stats["atk"], stats["def"],
-                    stats["spa"], stats["spd"], stats["spe"],
-                )
+                set_species_base(name, stats)
                 updated += 1
-
-                # write onto every existing mon of this species
+                block = dict(stats)
                 for user in storage.data.get("users", {}).values():
+                    if not isinstance(user, dict):
+                        continue
                     for mon in user.get("pokemon", []):
-                        if mon.get("name") == name:
-                            mon["stats"] = stats
+                        if isinstance(mon, dict) and mon.get("name") == name:
+                            mon["stats"] = dict(block)
 
                 await asyncio.sleep(0.15)
 
@@ -191,7 +172,7 @@ class Stats(commands.Cog):
             msg = (
                 f"Backfill complete.\n"
                 f"Updated **{updated}** species from PokeAPI.\n"
-                f"Future spawns will use the new data."
+                f"Saved onto the data file, so new catches keep these stats after a restart."
             )
             if failed:
                 msg += f"\nFailed ({len(failed)}): {', '.join(failed[:10])}"
