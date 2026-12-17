@@ -21,7 +21,8 @@ class Favorites(commands.Cog):
             return
         mon["favorite"] = True
         storage.save()
-        await ctx.send(f"⭐ **{mon['name']}** is now a favorite.")
+        lv = mon.get("level", 1)
+        await ctx.send(f"⭐ **{mon['name']}** (Lv.{lv}) is now a favorite.")
 
     @commands.command(aliases=["unfav"])
     async def unfavorite(self, ctx, *, name: str = None):
@@ -47,9 +48,11 @@ class Favorites(commands.Cog):
             await ctx.send("You have no favorites. Use `!fav <pokemon>`")
             return
 
+        favs.sort(key=lambda m: m.get("level", 1), reverse=True)
+
         lines = []
         for mon in favs:
-            lv = mon_level(user, mon)
+            lv = mon.get("level", 1)
             shiny = "✨ " if mon.get("shiny") else ""
             lines.append(f"{shiny}**{mon['name']}** — Lv.{lv}")
 
@@ -60,31 +63,35 @@ class Favorites(commands.Cog):
         )
         await ctx.send(embed=embed)
 
-    @commands.command(aliases=["favtop", "topfav"])
-    async def favhighest(self, ctx, *, name: str = None):
-        """Favorite your highest level Pokémon of a species.
-        !favhighest pikachu   or   !favhighest
+    @commands.command(name="list")
+    async def list_species(self, ctx, *, name: str = None):
+        """Show all copies of a Pokémon with their levels.
+        !list raichu
         """
+        if not name:
+            await ctx.send("Usage: `!list <pokemon>`")
+            return
         user = storage.ensure_user(ctx.author.id)
-        mons = user.get("pokemon", [])
-        if not mons:
-            await ctx.send("You don't have any Pokémon.")
+        matches = [m for m in user.get("pokemon", []) if m["name"].lower() == name.lower()]
+        if not matches:
+            await ctx.send(f"You don't have a {name}.")
             return
 
-        if name:
-            matches = [m for m in mons if m["name"].lower() == name.lower()]
-            if not matches:
-                await ctx.send(f"You don't have a {name}.")
-                return
-            best = max(matches, key=lambda m: m.get("level", 1))
-        else:
-            best = max(mons, key=lambda m: m.get("level", 1))
+        matches.sort(key=lambda m: m.get("level", 1), reverse=True)
+        lines = []
+        for i, mon in enumerate(matches, 1):
+            lv = mon.get("level", 1)
+            fav = " ⭐" if mon.get("favorite") else ""
+            shiny = "✨ " if mon.get("shiny") else ""
+            lines.append(f"{i}. {shiny}**{mon['name']}** — Lv.{lv}{fav}")
 
-        best["favorite"] = True
-        storage.save()
-        lv = best.get("level", 1)
-        await ctx.send(f"⭐ Favorited your highest **{best['name']}** (Lv.{lv})")
+        embed = discord.Embed(
+            title=f"Your {name.title()} ({len(matches)})",
+            description="\n".join(lines),
+            color=0xFF69B4,
+        )
+        await ctx.send(embed=embed)
 
 
 async def setup(bot):
-    await bot.add_cog(Favorites(bot))
+    await bot.add_cog(Favorites(bot))a
