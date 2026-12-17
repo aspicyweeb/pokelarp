@@ -370,3 +370,851 @@ MOVES = {
     "wrap": ("physical", 15, "Normal", 90, (), "trap", 100, 0),
     "zap cannon": ("special", 120, "Electric", 50, (), "paralysis", 100, 0),
 }
+
+
+def calc_damage(level: int, power: int, atk: int, defense: int, mult: float = 1.0) -> int:
+    if power <= 0:
+        return 0
+    damage = (((2 * level / 5 + 2) * power * (atk / max(defense, 1))) / 35) + 2
+    return max(1, int(damage * mult * random.uniform(0.85, 1.0)))
+
+
+def get_attack_stat(mon, category: str, stages: dict, status=None) -> int:
+    key = "spa" if category == "special" else "atk"
+    val = calc_battle_stat(mon, key) * stage_mult(stages.get(key, 0))
+    if category == "physical" and status and status.get("name") == "burn":
+        val *= 0.5
+    return max(1, int(val))
+
+
+def get_defense_stat(mon, category: str, stages: dict) -> int:
+    key = "spd" if category == "special" else "def"
+    val = calc_battle_stat(mon, key) * stage_mult(stages.get(key, 0))
+    return max(1, int(val))
+
+
+def is_fainted(mon) -> bool:
+    hp = mon.get("current_hp")
+    return hp is not None and hp <= 0
+
+
+def hp_bar(current: int, maximum: int) -> str:
+    current = max(0, current)
+    if maximum <= 0:
+        return "▱▱▱▱▱▱▱▱▱▱"
+    filled = round(10 * current / maximum)
+    filled = max(0, min(10, filled))
+    return "▰" * filled + "▱" * (10 - filled)
+
+
+TYPE_COLOR = {
+    "Normal": 0xA8A77A, "Fire": 0xEE8130, "Water": 0x6390F0, "Electric": 0xF7D02C,
+    "Grass": 0x7AC74C, "Ice": 0x96D9D6, "Fighting": 0xC22E28, "Poison": 0xA33EA1,
+    "Ground": 0xE2BF65, "Flying": 0xA98FF3, "Psychic": 0xF95587, "Bug": 0xA6B91A,
+    "Rock": 0xB6A136, "Ghost": 0x735797, "Dragon": 0x6F35FC, "Dark": 0x705746,
+    "Steel": 0xB7B7CE, "Fairy": 0xD685AD,
+}
+
+
+def card_color(mon) -> int:
+    if mon.get("shiny"):
+        return 0xFFD700
+    types = TYPES.get(mon.get("name"), ["Normal"])
+    return TYPE_COLOR.get(types[0], 0xFF69B4)
+
+
+def mon_card(mon, hp, *, who: str = "") -> discord.Embed:
+    shiny = bool(mon.get("shiny"))
+    types = " / ".join(TYPES.get(mon.get("name"), ["???"]))
+    title = f"{'✨ ' if shiny else ''}{mon['name']}"
+    if who:
+        title = f"{who} · {title}"
+    mx = max_hp(mon)
+    cur = max(0, int(hp))
+    state = "Fainted" if cur <= 0 else f"{cur}/{mx}"
+    embed = discord.Embed(
+        title=title,
+        description=f"Lv.{mon.get('level', 1)} · {types}\n{hp_bar(cur, mx)}  {state}",
+        color=card_color(mon),
+    )
+    dex = mon.get("dex") or NAME_TO_DEX.get(mon.get("name"))
+    if dex:
+        embed.set_thumbnail(url=get_sprite(dex, shiny))
+    return embed
+
+
+def try_learn_move(mon) -> str | None:
+    all_moves = list(mon.get("moves") or [])
+    if len(all_moves) <= 4:
+        return None
+    current = set(get_moves(mon))
+    available = [m for m in all_moves if m not in current]
+    if not available or random.random() > 0.35:
+        return None
+    return random.choice(available)
+
+
+def find_real_mon(user, mon):
+    for m in user.get("pokemon", []):
+        if m.get("id") == mon.get("id"):
+            return m
+    return mon
+
+
+def get_next_healthy_team_mon(user, exclude_id=None):
+    """Return the next healthy team mon, skipping the excluded one."""
+    team_ids = user.get("team", [])
+    mons = {m.get("id"): m for m in user.get("pokemon", []) if m.get("id")}
+    for mid in team_ids:
+        if mid == exclude_id:
+            continue
+        mon = mons.get(mid)
+        if mon and not is_fainted(mon):
+            return mon
+    return None
+
+
+def current_or_full(mon) -> int:
+    hp = mon.get("current_hp")
+    return max_hp(mon) if hp is None else max(0, int(hp))
+
+
+class ChallengeView(discord.ui.View):
+    def __init__(self, challenger_id: int, opponent: discord.Member, challenger_mon: dict, timeout=60):
+        super().__init__(timeout=timeout)
+        self.challenger_id = challenger_id
+        self.opponent = opponent
+        self.challenger_mon = challenger_mon
+        self.message = None
+        self.accepted = False
+
+    async def on_timeout(self):
+        if self.message and not self.accepted:
+            await self.message.edit(content="Challenge timed out.", view=None)
+
+    @discord.ui.button(label="Accept", style=discord.ButtonStyle.green)
+    async def accept(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.opponent.id:
+            await interaction.response.send_message("This challenge isn't for you.", ephemeral=True)
+            return
+        self.accepted = True
+        await interaction.response.send_message(
+            f"{self.opponent.mention}, which Pokémon do you want to use?\n"
+            f"`!pick <pokemon>` or `!pick fav <pokemon>`"
+        )
+        cog = interaction.client.get_cog("Battle")
+        if cog:
+            cog.pending[self.opponent.id] = {
+                "challenger_id": self.challenger_id,
+                "challenger_mon": self.challenger_mon,
+                "channel": interaction.channel,
+            }
+        await self.message.edit(view=None)
+        self.stop()
+
+    @discord.ui.button(label="Decline", style=discord.ButtonStyle.red)
+    async def decline(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.opponent.id:
+            await interaction.response.send_message("This challenge isn't for you.", ephemeral=True)
+            return
+        await interaction.response.edit_message(content="Challenge declined.", view=None)
+        self.stop()
+
+
+class BattleView(discord.ui.View):
+    def __init__(self, battle: dict, timeout=180):
+        super().__init__(timeout=timeout)
+        self.battle = battle
+        self.message = None
+        self.current_turn = battle["player_id"]
+
+    async def on_timeout(self):
+        self._persist()
+        if self.message:
+            await self.message.edit(content="Battle timed out. HP was saved.", view=None, embeds=[])
+
+    def make_buttons(self):
+        self.clear_items()
+        is_player = self.current_turn == self.battle["player_id"]
+        mon = self.battle["player_mon"] if is_player else self.battle["opponent_mon"]
+        prefix = "p" if is_player else "o"
+        moves = get_moves(mon)
+        style = discord.ButtonStyle.success if is_player else discord.ButtonStyle.secondary
+        for i, move in enumerate(moves):
+            btn = discord.ui.Button(label=move, style=style, custom_id=f"{prefix}_{i}")
+            btn.callback = self.move_callback
+            self.add_item(btn)
+        flee = discord.ui.Button(label="Flee", style=discord.ButtonStyle.danger, custom_id="flee")
+        flee.callback = self.flee_callback
+        self.add_item(flee)
+
+    async def move_callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.current_turn:
+            await interaction.response.send_message("Not your turn.", ephemeral=True)
+            return
+        custom_id = interaction.data["custom_id"]
+        if custom_id == "flee":
+            return
+        side, idx_str = custom_id.split("_")
+        idx = int(idx_str)
+        mon = self.battle["player_mon"] if side == "p" else self.battle["opponent_mon"]
+        moves = get_moves(mon)
+        move = moves[idx] if idx < len(moves) else "Tackle"
+        await self.do_turn(interaction, move, side)
+
+    async def flee_callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.current_turn:
+            await interaction.response.send_message("Not your turn.", ephemeral=True)
+            return
+        self._persist()
+        await interaction.response.edit_message(
+            content=f"**{interaction.user.display_name}** fled. HP was saved.",
+            view=None,
+            embeds=[],
+        )
+        self.stop()
+
+    def _stages_for(self, is_player: bool) -> dict:
+        key = "player_stages" if is_player else "opponent_stages"
+        return self.battle[key]
+
+    def _apply_move(self, attacker_is_player: bool, move: str):
+        b = self.battle
+        attacker = b["player_mon"] if attacker_is_player else b["opponent_mon"]
+        defender = b["opponent_mon"] if attacker_is_player else b["player_mon"]
+        hp_key = "opponent_hp" if attacker_is_player else "player_hp"
+        key = (move or "tackle").lower()
+        row = MOVES.get(key)
+        if row:
+            category, power, mtype, acc, stat_changes, ailment, ailment_chance, stat_chance = row
+        else:
+            category, power, mtype, acc = "physical", 40, "Normal", 100
+            stat_changes, ailment, ailment_chance, stat_chance = (), "", 0, 0
+        aname = attacker["name"]
+        dname = defender["name"]
+
+        if key == "rest" or key in HEAL_HALF:
+            atk_hp = "player_hp" if attacker_is_player else "opponent_hp"
+            mx = max_hp(attacker)
+            if key == "rest":
+                b[atk_hp] = mx
+                self._set_major(attacker_is_player, "sleep")
+                return f"**{aname}** used **{move}** and fell asleep!\n", False
+            gained = min(mx - b[atk_hp], max(1, mx // 2))
+            b[atk_hp] += max(0, gained)
+            return f"**{aname}** used **{move}**! (+{max(0, gained)} HP)\n", False
+
+        if key == "haze":
+            b["player_stages"] = blank_stages()
+            b["opponent_stages"] = blank_stages()
+            return f"**{aname}** used **Haze**! Stat changes were wiped!\n", False
+
+        self_boost = (
+            category == "status"
+            and not ailment
+            and stat_changes
+            and all(delta >= 0 for _, delta in stat_changes)
+        )
+        if category == "status" and not ailment and not stat_changes:
+            return f"**{aname}** used **{move}**! Nothing happened.\n", False
+
+        if not self_boost and random.uniform(0, 100) > self._hit_chance(acc, attacker_is_player):
+            return f"**{aname}** used **{move}**! It missed!\n", False
+
+        log = f"**{aname}** used **{move}**!\n"
+        if power > 0:
+            dtypes = TYPES.get(defender["name"], ["Normal"])
+            eff = type_effectiveness(mtype, dtypes)
+            if eff == 0:
+                return log + f"It doesn't affect **{dname}**...\n", False
+            status = b.get("player_status" if attacker_is_player else "opponent_status")
+            atk = get_attack_stat(attacker, category, self._stages_for(attacker_is_player), status)
+            defense = get_defense_stat(defender, category, self._stages_for(not attacker_is_player))
+            mult = eff * (1.5 if mtype in TYPES.get(attacker["name"], []) else 1.0)
+            dmg = calc_damage(attacker.get("level", 1), power, atk, defense, mult)
+            b[hp_key] = max(0, b[hp_key] - dmg)
+            log += f"({dmg} damage)\n"
+            if eff > 1:
+                log += "It's super effective!\n"
+            elif eff < 1:
+                log += "It's not very effective...\n"
+            if b[hp_key] <= 0:
+                return log, True
+
+        if stat_changes:
+            apply_stats = category == "status" or (stat_chance > 0 and random.randint(1, 100) <= stat_chance)
+            if apply_stats:
+                on_self = all(delta >= 0 for _, delta in stat_changes)
+                log += self._change_stats(attacker_is_player if on_self else not attacker_is_player, stat_changes)
+
+        if ailment and (category == "status" or (ailment_chance > 0 and random.randint(1, 100) <= ailment_chance)):
+            log += self._inflict(not attacker_is_player, ailment, mtype)
+        return log, False
+
+    def _hit_chance(self, acc, attacker_is_player) -> float:
+        atk_stages = self._stages_for(attacker_is_player)
+        def_stages = self._stages_for(not attacker_is_player)
+        ratio = stage_mult(atk_stages.get("acc", 0)) / stage_mult(def_stages.get("eva", 0))
+        return max(1, min(100, acc * ratio))
+
+    def _change_stats(self, target_is_player, changes) -> str:
+        stages = self._stages_for(target_is_player)
+        mon = self.battle["player_mon"] if target_is_player else self.battle["opponent_mon"]
+        lines = ""
+        for stat, delta in changes:
+            cur = stages.get(stat, 0)
+            label = STAT_LABEL.get(stat, stat)
+            if (delta < 0 and cur <= -6) or (delta > 0 and cur >= 6):
+                way = "lower" if delta < 0 else "higher"
+                lines += f"**{mon['name']}**'s {label} won't go any {way}!\n"
+                continue
+            stages[stat] = max(-6, min(6, cur + delta))
+            word = "rose" if delta > 0 else "fell"
+            sharp = " sharply" if abs(delta) >= 2 else ""
+            lines += f"**{mon['name']}**'s {label} {word}{sharp}!\n"
+        return lines
+
+    def _set_major(self, target_is_player, ailment):
+        key = "player_status" if target_is_player else "opponent_status"
+        turns = random.randint(2, 4) if ailment == "sleep" else 0
+        self.battle[key] = {"name": ailment, "turns": turns}
+
+    def _inflict(self, target_is_player, ailment, move_type) -> str:
+        b = self.battle
+        mon = b["player_mon"] if target_is_player else b["opponent_mon"]
+        dname = mon["name"]
+        if ailment == "leech-seed":
+            key = "player_seeded" if target_is_player else "opponent_seeded"
+            if b.get(key):
+                return f"**{dname}** is already seeded!\n"
+            b[key] = True
+            return f"**{dname}** was seeded!\n"
+        if ailment == "confusion":
+            key = "player_confusion" if target_is_player else "opponent_confusion"
+            if b.get(key):
+                return f"**{dname}** is already confused!\n"
+            b[key] = random.randint(2, 4)
+            return f"**{dname}** became confused!\n"
+        if ailment not in MAJOR_STATUS:
+            return ""
+        if not can_status(ailment, move_type, TYPES.get(dname, [])):
+            return f"It doesn't affect **{dname}**...\n"
+        skey = "player_status" if target_is_player else "opponent_status"
+        if b.get(skey):
+            return f"**{dname}** already has a status!\n"
+        self._set_major(target_is_player, ailment)
+        words = {
+            "paralysis": "paralyzed",
+            "poison": "poisoned",
+            "burn": "burned",
+            "sleep": "put to sleep",
+            "freeze": "frozen",
+        }
+        return f"**{dname}** was {words[ailment]}!\n"
+
+    def _start_status(self, is_player):
+        b = self.battle
+        mon = b["player_mon"] if is_player else b["opponent_mon"]
+        name = mon["name"]
+        skey = "player_status" if is_player else "opponent_status"
+        ckey = "player_confusion" if is_player else "opponent_confusion"
+        hp_key = "player_hp" if is_player else "opponent_hp"
+        status = b.get(skey)
+        text = ""
+        if status and status.get("name") == "sleep":
+            status["turns"] -= 1
+            if status["turns"] <= 0:
+                b[skey] = None
+                text += f"**{name}** woke up!\n"
+            else:
+                return text + f"**{name}** is fast asleep!\n", True, False
+        elif status and status.get("name") == "freeze":
+            if random.random() < 0.2:
+                b[skey] = None
+                text += f"**{name}** thawed out!\n"
+            else:
+                return text + f"**{name}** is frozen solid!\n", True, False
+        elif status and status.get("name") == "paralysis" and random.random() < 0.25:
+            return text + f"**{name}** is fully paralyzed!\n", True, False
+
+        confusion = b.get(ckey) or 0
+        if confusion:
+            confusion -= 1
+            b[ckey] = confusion
+            if confusion <= 0:
+                text += f"**{name}** snapped out of confusion!\n"
+            elif random.random() < 0.33:
+                dmg = calc_damage(
+                    mon.get("level", 1),
+                    40,
+                    get_attack_stat(mon, "physical", self._stages_for(is_player), b.get(skey)),
+                    get_defense_stat(mon, "physical", self._stages_for(is_player)),
+                )
+                b[hp_key] = max(0, b[hp_key] - dmg)
+                text += f"**{name}** hurt itself in its confusion! ({dmg})\n"
+                return text, True, b[hp_key] <= 0
+        return text, False, False
+
+    def _chip(self, is_player):
+        b = self.battle
+        mon = b["player_mon"] if is_player else b["opponent_mon"]
+        hp_key = "player_hp" if is_player else "opponent_hp"
+        skey = "player_status" if is_player else "opponent_status"
+        seed_key = "player_seeded" if is_player else "opponent_seeded"
+        if b[hp_key] <= 0:
+            return "", False
+        text = ""
+        status = b.get(skey)
+        if status and status.get("name") in ("poison", "burn"):
+            dmg = max(1, max_hp(mon) // 8)
+            b[hp_key] = max(0, b[hp_key] - dmg)
+            why = "hurt by its burn" if status["name"] == "burn" else "hurt by poison"
+            text += f"**{mon['name']}** is {why}! ({dmg})\n"
+            if b[hp_key] <= 0:
+                return text, True
+        if b.get(seed_key):
+            dmg = max(1, max_hp(mon) // 8)
+            b[hp_key] = max(0, b[hp_key] - dmg)
+            other_hp = "opponent_hp" if is_player else "player_hp"
+            other_mon = b["opponent_mon"] if is_player else b["player_mon"]
+            b[other_hp] = min(max_hp(other_mon), b[other_hp] + dmg)
+            text += f"Leech Seed sapped **{mon['name']}**! ({dmg})\n"
+            if b[hp_key] <= 0:
+                return text, True
+        return text, False
+
+    async def _run_side(self, is_player, move):
+        log, skip, self_fainted = self._start_status(is_player)
+        if self_fainted:
+            extra, ended = await self._resolve_faint(is_player)
+            return log + extra, ended
+        if not skip:
+            hit, defender_fainted = self._apply_move(is_player, move)
+            log += hit
+            if defender_fainted:
+                extra, ended = await self._resolve_faint(not is_player)
+                return log + extra, ended
+        b = self.battle
+        if b["player_hp"] <= 0 or b["opponent_hp"] <= 0:
+            return log, False
+        chip, self_fainted = self._chip(is_player)
+        log += chip
+        if self_fainted:
+            extra, ended = await self._resolve_faint(is_player)
+            return log + extra, ended
+        return log, False
+
+    async def do_turn(self, interaction: discord.Interaction, move: str, side: str):
+        b = self.battle
+        is_player = side == "p"
+
+        if (is_player and b["player_hp"] <= 0) or (not is_player and b["opponent_hp"] <= 0):
+            await interaction.response.send_message("That Pokémon is fainted!", ephemeral=True)
+            return
+
+        log, ended = await self._run_side(is_player, move)
+        if ended:
+            self._persist()
+            await interaction.response.edit_message(content=log, view=None, embeds=[])
+            self.stop()
+            return
+        if not b.get("opponent_id") and is_player and b["opponent_hp"] > 0 and b["player_hp"] > 0:
+            blog, ended = await self._run_side(False, random.choice(get_moves(b["opponent_mon"])))
+            log += blog
+            if ended:
+                self._persist()
+                await interaction.response.edit_message(content=log, view=None, embeds=[])
+                self.stop()
+                return
+        elif b.get("opponent_id"):
+            self.current_turn = b["opponent_id"] if is_player else b["player_id"]
+
+        self._persist()
+        self.make_buttons()
+        embeds = self.make_embeds()
+        if self.current_turn == b["player_id"]:
+            turn_msg = f"**{b.get('player_name') or 'Challenger'}'s turn** — hit a move"
+        else:
+            turn_msg = f"**{b['opponent_name']}'s turn** — hit a move"
+        await interaction.response.edit_message(content=log + turn_msg, embeds=embeds, view=self)
+
+    async def _switch(self, user_id, fainted_mon, side: str):
+        if not user_id:
+            return None
+        self._save_hp(user_id, fainted_mon, 0)
+        user = storage.data.get("users", {}).get(str(user_id), {})
+        nxt = get_next_healthy_team_mon(user, exclude_id=fainted_mon.get("id"))
+        if not nxt:
+            return None
+        hp = current_or_full(nxt)
+        if side == "player":
+            self.battle["player_mon"] = nxt
+            self.battle["player_hp"] = hp
+            self.battle["player_stages"] = blank_stages()
+            self.battle["player_status"] = None
+            self.battle["player_confusion"] = 0
+            self.battle["player_seeded"] = False
+        else:
+            self.battle["opponent_mon"] = nxt
+            self.battle["opponent_hp"] = hp
+            self.battle["opponent_stages"] = blank_stages()
+            self.battle["opponent_status"] = None
+            self.battle["opponent_confusion"] = 0
+            self.battle["opponent_seeded"] = False
+        self.current_turn = user_id
+        return nxt
+
+    async def _resolve_faint(self, defender_is_player: bool):
+        b = self.battle
+        if defender_is_player:
+            fainted_mon = b["player_mon"]
+            fainted_name = fainted_mon["name"]
+            nxt = await self._switch(b["player_id"], fainted_mon, "player")
+            if nxt:
+                return f"**{fainted_name}** fainted! Switched to **{nxt['name']}**!\n", False
+            if b.get("opponent_id"):
+                reward = await self.give_rewards(b["opponent_id"], b["opponent_mon"], fainted_mon)
+                text = f"**{fainted_name}** fainted! **{b['opponent_name']}** wins!"
+                if reward:
+                    text += f"\n{reward}"
+                return text, True
+            return f"**{fainted_name}** fainted! You lose.", True
+
+        fainted_mon = b["opponent_mon"]
+        fainted_name = fainted_mon["name"]
+        if b.get("opponent_id"):
+            nxt = await self._switch(b["opponent_id"], fainted_mon, "opponent")
+            if nxt:
+                return f"**{fainted_name}** fainted! Switched to **{nxt['name']}**!\n", False
+        reward = await self.give_rewards(b["player_id"], b["player_mon"], fainted_mon)
+        if b.get("opponent_id"):
+            text = f"**{fainted_name}** fainted! **{b.get('player_name') or 'Challenger'}** wins!"
+        else:
+            text = f"**{fainted_name}** fainted! You win!"
+        if reward:
+            text += f"\n{reward}"
+        return text, True
+
+    def _save_hp(self, user_id, mon, hp):
+        if not user_id or not mon or not mon.get("id"):
+            return
+        user = storage.data.get("users", {}).get(str(user_id))
+        if not user:
+            return
+        for m in user.get("pokemon", []):
+            if m.get("id") == mon.get("id"):
+                m["current_hp"] = int(hp)
+                break
+
+    def _persist(self):
+        b = self.battle
+        self._save_hp(b["player_id"], b["player_mon"], b["player_hp"])
+        if b.get("opponent_id"):
+            self._save_hp(b["opponent_id"], b["opponent_mon"], b["opponent_hp"])
+        storage.save()
+
+    async def give_rewards(self, winner_id, winner_mon, loser_mon) -> str:
+        user = storage.data.get("users", {}).get(str(winner_id))
+        if not user or not winner_mon or not winner_mon.get("id"):
+            return ""
+        real_mon = find_real_mon(user, winner_mon)
+        xp_gain = 25 + (loser_mon.get("level", 1) * 6)
+        leveled, evolved = add_xp(user, real_mon, xp_gain)
+        lines = [f"+{xp_gain} XP"]
+        gained = grant_evs(real_mon, loser_mon.get("stats") or {})
+        if gained:
+            pretty = {"hp": "HP", "atk": "Atk", "def": "Def", "spa": "SpA", "spd": "SpD", "spe": "Spe"}
+            lines.append(", ".join(f"+{amt} {pretty[key]}" for key, amt in gained) + " EVs")
+        if leveled:
+            lines.append(f"**{real_mon['name']}** grew to level **{real_mon.get('level')}**!")
+            new_move = try_learn_move(real_mon)
+            if new_move:
+                current = get_moves(real_mon)
+                if len(current) >= 4:
+                    old = random.choice(current)
+                    owned = list(real_mon.get("moves") or [])
+                    real_mon["moves"] = [new_move if m == old else m for m in owned]
+                    lines.append(f"It forgot **{old}** and learned **{new_move}**!")
+                else:
+                    real_mon["moves"] = list(real_mon.get("moves") or []) + [new_move]
+                    lines.append(f"It learned **{new_move}**!")
+        if evolved:
+            lines.append(f"It evolved into **{evolved}**!")
+        storage.save()
+        return "\n".join(lines)
+
+    def _status_tag(self, is_player) -> str:
+        status = self.battle.get("player_status" if is_player else "opponent_status")
+        if not status:
+            return ""
+        return {
+            "paralysis": " PAR",
+            "poison": " PSN",
+            "burn": " BRN",
+            "sleep": " SLP",
+            "freeze": " FRZ",
+        }.get(status.get("name"), "")
+
+    def make_embeds(self):
+        b = self.battle
+        you = mon_card(b["player_mon"], b["player_hp"], who=b.get("player_name") or "You")
+        them = mon_card(b["opponent_mon"], b["opponent_hp"], who=b.get("opponent_name") or "Foe")
+        you.description += self._status_tag(True)
+        them.description += self._status_tag(False)
+        return [you, them]
+
+
+class Battle(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.pending = {}
+
+    def _finals(self, mon):
+        if ensure_spread(mon):
+            storage.save()
+        return {key: calc_battle_stat(mon, key) for key in ("hp", "atk", "def", "spa", "spd", "spe")}
+
+    def _make_bot_mon(self, level: int):
+        name = random.choice(POKEMON)
+        stats_tup = BASE_STATS.get(name, (50, 50, 50, 50, 50, 50))
+        return {
+            "name": name,
+            "dex": NAME_TO_DEX.get(name, 1),
+            "level": max(1, level),
+            "stats": {
+                "hp": stats_tup[0], "atk": stats_tup[1], "def": stats_tup[2],
+                "spa": stats_tup[3], "spd": stats_tup[4], "spe": stats_tup[5],
+            },
+            "ivs": roll_ivs(),
+            "evs": blank_evs(),
+        }
+
+    async def start_battle(self, channel, player_id, player_mon, opp_mon, opp_name, player_name="You", opponent_id=None):
+        battle = {
+            "player_id": player_id,
+            "player_name": player_name,
+            "player_mon": player_mon,
+            "player_hp": current_or_full(player_mon),
+            "player_stages": blank_stages(),
+            "opponent_mon": opp_mon,
+            "opponent_hp": current_or_full(opp_mon),
+            "opponent_stages": blank_stages(),
+            "opponent_name": opp_name,
+            "opponent_id": opponent_id,
+            "player_status": None,
+            "opponent_status": None,
+            "player_confusion": 0,
+            "opponent_confusion": 0,
+            "player_seeded": False,
+            "opponent_seeded": False,
+        }
+        view = BattleView(battle)
+        player_first = speed_stat(player_mon) >= speed_stat(opp_mon)
+        opening = ""
+        if not opponent_id and not player_first:
+            opening, fainted = view._apply_move(False, random.choice(get_moves(opp_mon)))
+            if fainted:
+                extra, ended = await view._resolve_faint(defender_is_player=True)
+                opening += extra
+                if ended:
+                    view._persist()
+                    await channel.send(opening)
+                    return
+        if opponent_id and not player_first:
+            view.current_turn = opponent_id
+        else:
+            view.current_turn = player_id
+        view.make_buttons()
+        embeds = view.make_embeds()
+        if view.current_turn == player_id:
+            turn_msg = f"**{player_name}'s turn** — hit a move"
+        else:
+            turn_msg = f"**{opp_name}'s turn** — hit a move"
+        label = "Team battle" if opponent_id else "Bot grind"
+        msg = await channel.send(
+            f"{opening}**{label}**\n{turn_msg}",
+            embeds=embeds,
+            view=view,
+        )
+        view.message = msg
+
+    @commands.command()
+    async def battle(self, ctx, *, args: str = None):
+        user = storage.ensure_user(ctx.author.id)
+        if not user.get("pokemon"):
+            await ctx.send("You don't have any Pokémon.")
+            return
+
+        if not ctx.message.mentions:
+            pokemon_name = None
+            if args:
+                parts = args.split(maxsplit=1)
+                if parts[0].lower() == "bot":
+                    pokemon_name = parts[1] if len(parts) > 1 else None
+                else:
+                    await ctx.send("Usage: `!battle bot` or `!battle bot <pokemon>`")
+                    return
+            mon = find_owned(user, pokemon_name) if pokemon_name else get_next_healthy_team_mon(user)
+            if not mon:
+                await ctx.send("No healthy Pokémon available. Name one or set a team with `!team add`.")
+                return
+            if is_fainted(mon):
+                await ctx.send(f"**{mon['name']}** is fainted! Heal it with `!potion {mon['name']}`.")
+                return
+            opp = self._make_bot_mon(mon.get("level", 5))
+            await self.start_battle(
+                ctx.channel, ctx.author.id, mon, opp, "Bot", player_name=ctx.author.display_name
+            )
+            return
+
+        opponent = ctx.message.mentions[0]
+        if opponent.id == ctx.author.id or opponent.bot:
+            await ctx.send("Use `!battle bot` to grind.")
+            return
+
+        other = storage.ensure_user(opponent.id)
+        if not user.get("team"):
+            await ctx.send("Set your team first. `!team add <pokemon>`")
+            return
+        if not other.get("team"):
+            await ctx.send(f"**{opponent.display_name}** has no team.")
+            return
+        you = get_next_healthy_team_mon(user)
+        them = get_next_healthy_team_mon(other)
+        if not you:
+            await ctx.send("Your whole team is fainted. `!potion <pokemon>`")
+            return
+        if not them:
+            await ctx.send(f"**{opponent.display_name}**'s whole team is fainted.")
+            return
+
+        await self.start_battle(
+            ctx.channel,
+            ctx.author.id,
+            you,
+            them,
+            opponent.display_name,
+            player_name=ctx.author.display_name,
+            opponent_id=opponent.id,
+        )
+
+    @commands.command()
+    async def pick(self, ctx, *, args: str = None):
+        await ctx.send("Moves are the buttons on the battle. Your team order is who comes in next.")
+
+    @commands.command()
+    async def team(self, ctx, action: str = None, *, name: str = None):
+        user = storage.ensure_user(ctx.author.id)
+        team = user.setdefault("team", [])
+
+        if not action:
+            if not team:
+                await ctx.send("No team set. Use `!team add <pokemon>`")
+                return
+            mons = {m.get("id"): m for m in user.get("pokemon", []) if m.get("id")}
+            cards = []
+            for mid in team:
+                mon = mons.get(mid)
+                if not mon:
+                    continue
+                mx = max_hp(mon)
+                cur = mx if mon.get("current_hp") is None else mon.get("current_hp")
+                cards.append(mon_card(mon, cur))
+            if not cards:
+                await ctx.send("No team set. Use `!team add <pokemon>`")
+                return
+            await ctx.send(embeds=cards[:6])
+            return
+
+        action = action.lower()
+        if action == "clear":
+            user["team"] = []
+            storage.save()
+            await ctx.send("Team cleared.")
+            return
+
+        if action in ("add", "remove") and not name:
+            await ctx.send("Usage: `!team add <pokemon>` or `!team remove <pokemon>`")
+            return
+
+        mon = find_owned(user, name) if name else None
+        if not mon or not mon.get("id"):
+            await ctx.send(f"You don't have a {name}." if name else "Usage error.")
+            return
+
+        mid = mon["id"]
+        if action == "add":
+            if mid in team:
+                await ctx.send("Already on your team.")
+                return
+            if len(team) >= 6:
+                await ctx.send("Team is full (max 6).")
+                return
+            team.append(mid)
+            storage.save()
+            await ctx.send(f"Added **{mon['name']}** to your team.")
+        elif action == "remove":
+            if mid not in team:
+                await ctx.send("Not on your team.")
+                return
+            team.remove(mid)
+            storage.save()
+            await ctx.send(f"Removed **{mon['name']}** from your team.")
+        else:
+            await ctx.send("Usage: `!team` · `!team add <pokemon>` · `!team remove <pokemon>` · `!team clear`")
+
+    @commands.command()
+    async def hp(self, ctx, *, name: str = None):
+        if not name:
+            await ctx.send("Usage: `!hp <pokemon>`")
+            return
+        user = storage.ensure_user(ctx.author.id)
+        mon = find_owned(user, name)
+        if not mon:
+            await ctx.send(f"You don't have a {name}.")
+            return
+        finals = self._finals(mon)
+        mx = finals["hp"]
+        cur = mon.get("current_hp")
+        if cur is None:
+            cur = mx
+        base = mon.get("stats") or {}
+        ivs = mon.get("ivs") or {}
+        evs = mon.get("evs") or {}
+        rows = [("HP", "hp"), ("Atk", "atk"), ("Def", "def"), ("SpA", "spa"), ("SpD", "spd"), ("Spe", "spe")]
+        lines = ["```", "Stat  Base   IV   EV  Final", "─────────────────────────"]
+        for label, key in rows:
+            lines.append(
+                f"{label:<4} {int(base.get(key, 0)):>4}  {int(ivs.get(key, 0)):>3}  "
+                f"{int(evs.get(key, 0)):>3}  {finals[key]:>5}"
+            )
+        lines.append("```")
+        hp = "Fainted" if cur <= 0 else f"{cur}/{mx}"
+        types = " / ".join(TYPES.get(mon["name"], ["???"]))
+        embed = mon_card(mon, cur)
+        embed.description = f"Lv.{mon.get('level', 1)} · {types}\nHP **{hp}**\n" + "\n".join(lines)
+        await ctx.send(embed=embed)
+
+    @commands.command()
+    async def fainted(self, ctx):
+        user = storage.ensure_user(ctx.author.id)
+        fainted = []
+        for mon in user.get("pokemon", []):
+            if is_fainted(mon):
+                mx = max_hp(mon)
+                fainted.append(f"**{mon['name']}** — Fainted ({mon.get('current_hp', 0)}/{mx})")
+        if not fainted:
+            await ctx.send("None of your Pokémon are fainted.")
+            return
+        embed = discord.Embed(
+            title=f"{ctx.author.display_name}'s Fainted Pokémon",
+            description="\n".join(fainted[:25]),
+            color=0xFF0000,
+        )
+        if len(fainted) > 25:
+            embed.set_footer(text=f"Showing 25 of {len(fainted)}")
+        await ctx.send(embed=embed)
+
+
+async def setup(bot):
+    await bot.add_cog(Battle(bot))
