@@ -443,6 +443,17 @@ def mon_card(mon, hp, *, who: str = "") -> discord.Embed:
     return embed
 
 
+def art_url(mon) -> str | None:
+    dex = mon.get("dex") or NAME_TO_DEX.get(mon.get("name"))
+    if not dex:
+        return None
+    folder = "shiny/" if mon.get("shiny") else ""
+    return (
+        "https://raw.githubusercontent.com/PokeAPI/sprites/master/"
+        f"sprites/pokemon/other/official-artwork/{folder}{dex}.png"
+    )
+
+
 def try_learn_move(mon) -> str | None:
     all_moves = list(mon.get("moves") or [])
     if len(all_moves) <= 4:
@@ -815,7 +826,7 @@ class BattleView(discord.ui.View):
         log, ended = await self._run_side(is_player, move)
         if ended:
             self._persist()
-            await interaction.response.edit_message(content=log, view=None, embeds=[])
+            await interaction.response.edit_message(**self._end_kwargs(log))
             self.stop()
             return
         if not b.get("opponent_id") and is_player and b["opponent_hp"] > 0 and b["player_hp"] > 0:
@@ -823,7 +834,7 @@ class BattleView(discord.ui.View):
             log += blog
             if ended:
                 self._persist()
-                await interaction.response.edit_message(content=log, view=None, embeds=[])
+                await interaction.response.edit_message(**self._end_kwargs(log))
                 self.stop()
                 return
         elif b.get("opponent_id"):
@@ -877,7 +888,9 @@ class BattleView(discord.ui.View):
                 text = f"**{fainted_name}** fainted! **{b['opponent_name']}** wins!"
                 if reward:
                     text += f"\n{reward}"
+                self._mark_result(False)
                 return text, True
+            self._mark_result(False)
             return f"**{fainted_name}** fainted! You lose.", True
 
         fainted_mon = b["opponent_mon"]
@@ -893,7 +906,34 @@ class BattleView(discord.ui.View):
             text = f"**{fainted_name}** fainted! You win!"
         if reward:
             text += f"\n{reward}"
+        self._mark_result(True)
         return text, True
+
+    def _mark_result(self, winner_is_player: bool):
+        b = self.battle
+        mon = b["player_mon"] if winner_is_player else b["opponent_mon"]
+        shiny = bool(mon.get("shiny"))
+        if not b.get("opponent_id"):
+            title = "You win!" if winner_is_player else "You lose"
+        else:
+            who = (b.get("player_name") or "Challenger") if winner_is_player else (b.get("opponent_name") or "Foe")
+            title = f"{who} wins!"
+        if shiny:
+            title = f"✨ {title}"
+        color = 0xFFD700 if shiny else (card_color(mon) if winner_is_player else 0x6D597A)
+        embed = discord.Embed(title=title, color=color)
+        url = art_url(mon)
+        if url:
+            embed.set_image(url=url)
+        embed.set_footer(text=f"{mon['name']}  ·  Lv.{mon.get('level', 1)}")
+        self.closing = embed
+
+    def _end_kwargs(self, log: str) -> dict:
+        embed = getattr(self, "closing", None)
+        if embed is None:
+            return {"content": log, "view": None, "embeds": []}
+        embed.description = (log or "")[:4096]
+        return {"content": "", "view": None, "embeds": [embed]}
 
     def _save_hp(self, user_id, mon, hp):
         if not user_id or not mon or not mon.get("id"):
@@ -1018,7 +1058,7 @@ class Battle(commands.Cog):
                 opening += extra
                 if ended:
                     view._persist()
-                    await channel.send(opening)
+                    await channel.send(**view._end_kwargs(opening))
                     return
         if opponent_id and not player_first:
             view.current_turn = opponent_id
