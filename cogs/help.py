@@ -28,7 +28,10 @@ class Help(commands.Cog):
             value=(
                 "`!bag` — your Pokémon and coins\n"
                 "`!bag shinies` / `!bag items` / `!bag Fire`\n"
+                "`!bag sort level` / `!bag sort amount` / `!bag sort type`\n"
                 "`!info <name>` — details on one\n"
+                "`!hp <pokemon>` — current HP\n"
+                "`!fainted` — list fainted Pokémon\n"
                 "`!release <pokemon>` — release one for 2 coins\n"
                 "`!release <amount> <pokemon>` — release that many\n"
                 "`!release all <pokemon>` — release all of that Pokémon\n"
@@ -44,12 +47,40 @@ class Help(commands.Cog):
             inline=False,
         )
         embed.add_field(
+            name="Battle",
+            value=(
+                "`!battle bot` — fight a bot with your first healthy team mon\n"
+                "`!battle bot <pokemon>` — fight a bot with a specific Pokémon\n"
+                "`!battle @user` — challenge with your first healthy team mon\n"
+                "`!battle @user <pokemon>` — challenge with a specific Pokémon\n"
+                "`!pick <pokemon>` — accept a challenge\n"
+                "`!pick fav <pokemon>` — accept with a favorite\n"
+                "`!team` — show your team\n"
+                "`!team add <pokemon>` — add to team (max 6)\n"
+                "`!team remove <pokemon>` — remove from team\n"
+                "`!team clear` — clear team"
+            ),
+            inline=False,
+        )
+        embed.add_field(
+            name="Favorites",
+            value=(
+                "`!fav <pokemon>` — mark as favorite\n"
+                "`!unfav <pokemon>` — remove favorite\n"
+                "`!favs` — list your favorites\n"
+                "`!top` — your 10 highest level Pokémon\n"
+                "`!list <pokemon>` — all copies of a species"
+            ),
+            inline=False,
+        )
+        embed.add_field(
             name="Daily & Shop",
             value=(
                 "`!daily` — 25 coins, every 24h\n"
                 "`!balance` — your coins\n"
                 "`!shop` — item list\n"
-                "`!buy ball|greatball|lure|typelure|candy|stone|charm|masterball`\n"
+                "`!buy ball|greatball|lure|typelure|candy|stone|charm|masterball|potion`\n"
+                "`!potion <pokemon>` — fully heal\n"
                 "`!candy <pokemon>` — +5 levels, evolves at 25\n"
                 "`!stone <pokemon>` — stone, trade, or friendship evolution\n"
                 "`!charm` — next 10 catches are 5% shiny"
