@@ -9,6 +9,7 @@ import time
 import json
 import os
 import uuid
+import math
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
@@ -562,6 +563,80 @@ def catch_coins(name, shiny):
         coins *= 2
     return coins
 
+STAT_KEYS = ("hp", "atk", "def", "spa", "spd", "spe")
+
+def blank_evs():
+    return {key: 0 for key in STAT_KEYS}
+
+def roll_ivs():
+    return {key: random.randint(0, 31) for key in STAT_KEYS}
+
+def ensure_spread(mon):
+    """Give a Pokémon permanent IVs and an EV table. Returns True if it changed."""
+    if not isinstance(mon, dict):
+        return False
+    changed = False
+    ivs = mon.get("ivs")
+    if not isinstance(ivs, dict) or any(key not in ivs for key in STAT_KEYS):
+        mon["ivs"] = roll_ivs()
+        changed = True
+    evs = mon.get("evs")
+    if not isinstance(evs, dict) or any(key not in evs for key in STAT_KEYS):
+        mon["evs"] = blank_evs()
+        changed = True
+    else:
+        for key in STAT_KEYS:
+            evs[key] = max(0, min(252, int(evs.get(key, 0))))
+    return changed
+
+def _base_stat(mon, key):
+    stats = mon.get("stats") or {}
+    if key in stats:
+        try:
+            return int(stats[key])
+        except (TypeError, ValueError):
+            pass
+    tup = BASE_STATS.get(mon.get("name"), (50, 50, 50, 50, 50, 50))
+    return int(tup[STAT_KEYS.index(key)])
+
+def calc_battle_stat(mon, key, level=None):
+    """Gen 3+ stat. Nature is always neutral."""
+    ensure_spread(mon)
+    level = int(level or mon.get("level") or 1)
+    base = _base_stat(mon, key)
+    iv = int(mon["ivs"].get(key, 0))
+    ev = int(mon["evs"].get(key, 0))
+    inner = math.floor((2 * base + iv + math.floor(ev / 4)) * level / 100)
+    if key == "hp":
+        return inner + level + 10
+    return inner + 5
+
+def grant_evs(mon, defeated_stats):
+    """Win EVs from the defeated mon's best base stats. Caps are 252 / 510."""
+    ensure_spread(mon)
+    evs = mon["evs"]
+    total = sum(int(evs[key]) for key in STAT_KEYS)
+    if total >= 510:
+        return []
+    defeated_stats = defeated_stats or {}
+    order = sorted(STAT_KEYS, key=lambda key: int(defeated_stats.get(key, 0) or 0), reverse=True)
+    gained = []
+    for key in order:
+        if total >= 510 or len(gained) >= 2:
+            break
+        try:
+            base = int(defeated_stats.get(key, 0) or 0)
+        except (TypeError, ValueError):
+            base = 0
+        amount = 3 if base >= 120 else 2 if base >= 80 else 1
+        room = min(252 - int(evs[key]), 510 - total, amount)
+        if room <= 0:
+            continue
+        evs[key] = int(evs[key]) + room
+        total += room
+        gained.append((key, room))
+    return gained
+
 def new_mon(name, dex, shiny, level=1, starter=False, caught_at=None):
     stats = BASE_STATS.get(name, (50, 50, 50, 50, 50, 50))
     mon = {
@@ -580,6 +655,8 @@ def new_mon(name, dex, shiny, level=1, starter=False, caught_at=None):
             "spd": stats[4],
             "spe": stats[5],
         },
+        "ivs": roll_ivs(),
+        "evs": blank_evs(),
     }
     if starter:
         mon["starter"] = True
@@ -901,18 +978,21 @@ def _migrate_stats():
         if not isinstance(user, dict):
             continue
         for mon in user.get("pokemon", []):
-            if not isinstance(mon, dict) or "stats" in mon:
+            if not isinstance(mon, dict):
                 continue
-            stats = BASE_STATS.get(mon.get("name"), (50, 50, 50, 50, 50, 50))
-            mon["stats"] = {
-                "hp": stats[0],
-                "atk": stats[1],
-                "def": stats[2],
-                "spa": stats[3],
-                "spd": stats[4],
-                "spe": stats[5],
-            }
-            changed = True
+            if "stats" not in mon:
+                stats = BASE_STATS.get(mon.get("name"), (50, 50, 50, 50, 50, 50))
+                mon["stats"] = {
+                    "hp": stats[0],
+                    "atk": stats[1],
+                    "def": stats[2],
+                    "spa": stats[3],
+                    "spd": stats[4],
+                    "spe": stats[5],
+                }
+                changed = True
+            if ensure_spread(mon):
+                changed = True
     return changed
 
 def _migrate_last_spawns():
