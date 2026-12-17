@@ -454,6 +454,15 @@ def art_url(mon) -> str | None:
     )
 
 
+FLEE_LINES = (
+    "Got away safely!",
+    "Nope.",
+    "Not worth it.",
+    "See ya.",
+    "We're out.",
+)
+
+
 def try_learn_move(mon) -> str | None:
     all_moves = list(mon.get("moves") or [])
     if len(all_moves) <= 4:
@@ -544,10 +553,25 @@ class BattleView(discord.ui.View):
         if self.message:
             await self.message.edit(content="Battle timed out. HP was saved.", view=None, embeds=[])
 
-    def make_buttons(self):
+    def make_buttons(self, swap_pick=False):
         self.clear_items()
         is_player = self.current_turn == self.battle["player_id"]
+        user_id = self.battle["player_id"] if is_player else self.battle.get("opponent_id")
         mon = self.battle["player_mon"] if is_player else self.battle["opponent_mon"]
+        if swap_pick:
+            self.swap_choices = self._bench(user_id, mon.get("id"))
+            for i, choice in enumerate(self.swap_choices[:5]):
+                btn = discord.ui.Button(
+                    label=choice["name"][:80],
+                    style=discord.ButtonStyle.primary,
+                    custom_id=f"in_{i}",
+                )
+                btn.callback = self.swap_pick_callback
+                self.add_item(btn)
+            back = discord.ui.Button(label="Back", style=discord.ButtonStyle.secondary, custom_id="swapback")
+            back.callback = self.swap_back_callback
+            self.add_item(back)
+            return
         prefix = "p" if is_player else "o"
         moves = get_moves(mon)
         style = discord.ButtonStyle.success if is_player else discord.ButtonStyle.secondary
@@ -555,6 +579,10 @@ class BattleView(discord.ui.View):
             btn = discord.ui.Button(label=move, style=style, custom_id=f"{prefix}_{i}")
             btn.callback = self.move_callback
             self.add_item(btn)
+        if self._bench(user_id, mon.get("id")):
+            swap = discord.ui.Button(label="Swap", style=discord.ButtonStyle.primary, custom_id="swap")
+            swap.callback = self.swap_callback
+            self.add_item(swap)
         flee = discord.ui.Button(label="Flee", style=discord.ButtonStyle.danger, custom_id="flee")
         flee.callback = self.flee_callback
         self.add_item(flee)
@@ -577,13 +605,126 @@ class BattleView(discord.ui.View):
         if interaction.user.id != self.current_turn:
             await interaction.response.send_message("Not your turn.", ephemeral=True)
             return
+        b = self.battle
+        is_player = interaction.user.id == b["player_id"]
+        mon = b["player_mon"] if is_player else b["opponent_mon"]
         self._persist()
-        await interaction.response.edit_message(
-            content=f"**{interaction.user.display_name}** fled. HP was saved.",
-            view=None,
-            embeds=[],
+        embed = discord.Embed(
+            title=random.choice(FLEE_LINES),
+            description=f"**{mon['name']}** fled. HP was saved.",
+            color=card_color(mon),
         )
+        url = art_url(mon)
+        if url:
+            embed.set_image(url=url)
+        embed.set_footer(text=interaction.user.display_name)
+        await interaction.response.edit_message(content="", embeds=[embed], view=None)
         self.stop()
+
+    def _bench(self, user_id, current_id):
+        if not user_id:
+            return []
+        user = storage.data.get("users", {}).get(str(user_id), {})
+        mons = {m.get("id"): m for m in user.get("pokemon", []) if m.get("id")}
+        out = []
+        for mid in user.get("team", []):
+            if mid == current_id:
+                continue
+            mon = mons.get(mid)
+            if mon and not is_fainted(mon):
+                out.append(mon)
+        return out
+
+    def _turn_line(self) -> str:
+        b = self.battle
+        if self.current_turn == b["player_id"]:
+            return f"**{b.get('player_name') or 'Challenger'}'s turn** — hit a move"
+        return f"**{b['opponent_name']}'s turn** — hit a move"
+
+    async def swap_callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.current_turn:
+            await interaction.response.send_message("Not your turn.", ephemeral=True)
+            return
+        self.make_buttons(swap_pick=True)
+        choices = getattr(self, "swap_choices", None) or []
+        if not choices:
+            self.make_buttons()
+            await interaction.response.send_message("Nobody else on your team is healthy.", ephemeral=True)
+            return
+        cards = [mon_card(mon, current_or_full(mon)) for mon in choices[:5]]
+        await interaction.response.edit_message(content="Who's coming in?", embeds=cards, view=self)
+
+    async def swap_back_callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.current_turn:
+            await interaction.response.send_message("Not your turn.", ephemeral=True)
+            return
+        self.make_buttons()
+        await interaction.response.edit_message(
+            content=self._turn_line(),
+            embeds=self.make_embeds(),
+            view=self,
+        )
+
+    def _bring_in(self, is_player: bool, new_mon) -> str:
+        b = self.battle
+        if is_player:
+            old = b["player_mon"]
+            self._save_hp(b["player_id"], old, b["player_hp"])
+            b["player_mon"] = new_mon
+            b["player_hp"] = current_or_full(new_mon)
+            b["player_stages"] = blank_stages()
+            b["player_status"] = None
+            b["player_confusion"] = 0
+            b["player_seeded"] = False
+        else:
+            old = b["opponent_mon"]
+            self._save_hp(b.get("opponent_id"), old, b["opponent_hp"])
+            b["opponent_mon"] = new_mon
+            b["opponent_hp"] = current_or_full(new_mon)
+            b["opponent_stages"] = blank_stages()
+            b["opponent_status"] = None
+            b["opponent_confusion"] = 0
+            b["opponent_seeded"] = False
+        return old["name"]
+
+    async def swap_pick_callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.current_turn:
+            await interaction.response.send_message("Not your turn.", ephemeral=True)
+            return
+        custom_id = interaction.data["custom_id"]
+        try:
+            idx = int(custom_id.split("_", 1)[1])
+        except (IndexError, ValueError):
+            await interaction.response.send_message("That swap broke. Hit Back.", ephemeral=True)
+            return
+        choices = getattr(self, "swap_choices", None) or []
+        if idx < 0 or idx >= len(choices):
+            await interaction.response.send_message("That Pokémon isn't available.", ephemeral=True)
+            return
+        b = self.battle
+        is_player = interaction.user.id == b["player_id"]
+        choice = choices[idx]
+        old_name = self._bring_in(is_player, choice)
+        log = f"**{old_name}**, come back!\nGo, **{choice['name']}**!\n"
+        ended = False
+        if not b.get("opponent_id"):
+            if is_player and b["opponent_hp"] > 0 and b["player_hp"] > 0:
+                blog, ended = await self._run_side(False, random.choice(get_moves(b["opponent_mon"])))
+                log += blog
+        else:
+            self.current_turn = b["opponent_id"] if is_player else b["player_id"]
+        if ended:
+            self._persist()
+            await interaction.response.edit_message(**self._end_kwargs(log))
+            self.stop()
+            return
+        self._persist()
+        self.make_buttons()
+        await interaction.response.edit_message(
+            content=log + self._turn_line(),
+            embeds=self.make_embeds(),
+            view=self,
+        )
 
     def _stages_for(self, is_player: bool) -> dict:
         key = "player_stages" if is_player else "opponent_stages"
