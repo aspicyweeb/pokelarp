@@ -3,6 +3,7 @@ from discord.ext import commands
 import cogs as storage
 from cogs import find_owned, mon_level
 
+
 class Favorites(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -58,6 +59,31 @@ class Favorites(commands.Cog):
             color=0xFFD700,
         )
         await ctx.send(embed=embed)
+
+    @commands.command(aliases=["favtop", "topfav"])
+    async def favhighest(self, ctx, *, name: str = None):
+        """Favorite your highest level Pokémon of a species.
+        !favhighest pikachu   or   !favhighest
+        """
+        user = storage.ensure_user(ctx.author.id)
+        mons = user.get("pokemon", [])
+        if not mons:
+            await ctx.send("You don't have any Pokémon.")
+            return
+
+        if name:
+            matches = [m for m in mons if m["name"].lower() == name.lower()]
+            if not matches:
+                await ctx.send(f"You don't have a {name}.")
+                return
+            best = max(matches, key=lambda m: m.get("level", 1))
+        else:
+            best = max(mons, key=lambda m: m.get("level", 1))
+
+        best["favorite"] = True
+        storage.save()
+        lv = best.get("level", 1)
+        await ctx.send(f"⭐ Favorited your highest **{best['name']}** (Lv.{lv})")
 
 
 async def setup(bot):
