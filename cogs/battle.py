@@ -11,6 +11,7 @@ Pokelarp battle cog.
   !seen <pokemon>        how many times that species has spawned
 """
 
+import copy
 import math
 import random
 from datetime import datetime, timezone
@@ -700,6 +701,414 @@ MOVES = {
     "zap cannon": ("special", 120, "Electric", 50, (), "paralysis", 100, 0),
 }
 
+WEIGHT_KG = {
+    'Bulbasaur': 6.9,
+    'Ivysaur': 13.0,
+    'Venusaur': 100.0,
+    'Charmander': 8.5,
+    'Charmeleon': 19.0,
+    'Charizard': 90.5,
+    'Squirtle': 9.0,
+    'Wartortle': 22.5,
+    'Blastoise': 85.5,
+    'Caterpie': 2.9,
+    'Metapod': 9.9,
+    'Butterfree': 32.0,
+    'Weedle': 3.2,
+    'Kakuna': 10.0,
+    'Beedrill': 29.5,
+    'Pidgey': 1.8,
+    'Pidgeotto': 30.0,
+    'Pidgeot': 39.5,
+    'Rattata': 3.5,
+    'Raticate': 18.5,
+    'Spearow': 2.0,
+    'Fearow': 38.0,
+    'Ekans': 6.9,
+    'Arbok': 65.0,
+    'Pikachu': 6.0,
+    'Raichu': 30.0,
+    'Sandshrew': 12.0,
+    'Sandslash': 29.5,
+    'Nidoran♀': 7.0,
+    'Nidorina': 20.0,
+    'Nidoqueen': 60.0,
+    'Nidoran♂': 9.0,
+    'Nidorino': 19.5,
+    'Nidoking': 62.0,
+    'Clefairy': 7.5,
+    'Clefable': 40.0,
+    'Vulpix': 9.9,
+    'Ninetales': 19.9,
+    'Jigglypuff': 5.5,
+    'Wigglytuff': 12.0,
+    'Zubat': 7.5,
+    'Golbat': 55.0,
+    'Oddish': 5.4,
+    'Gloom': 8.6,
+    'Vileplume': 18.6,
+    'Paras': 5.4,
+    'Parasect': 29.5,
+    'Venonat': 30.0,
+    'Venomoth': 12.5,
+    'Diglett': 0.8,
+    'Dugtrio': 33.3,
+    'Meowth': 4.2,
+    'Persian': 32.0,
+    'Psyduck': 19.6,
+    'Golduck': 76.6,
+    'Mankey': 28.0,
+    'Primeape': 32.0,
+    'Growlithe': 19.0,
+    'Arcanine': 155.0,
+    'Poliwag': 12.4,
+    'Poliwhirl': 20.0,
+    'Poliwrath': 54.0,
+    'Abra': 19.5,
+    'Kadabra': 56.5,
+    'Alakazam': 48.0,
+    'Machop': 19.5,
+    'Machoke': 70.5,
+    'Machamp': 130.0,
+    'Bellsprout': 4.0,
+    'Weepinbell': 6.4,
+    'Victreebel': 15.5,
+    'Tentacool': 45.5,
+    'Tentacruel': 55.0,
+    'Geodude': 20.0,
+    'Graveler': 105.0,
+    'Golem': 300.0,
+    'Ponyta': 30.0,
+    'Rapidash': 95.0,
+    'Slowpoke': 36.0,
+    'Slowbro': 78.5,
+    'Magnemite': 6.0,
+    'Magneton': 60.0,
+    "Farfetch'd": 15.0,
+    'Doduo': 39.2,
+    'Dodrio': 85.2,
+    'Seel': 90.0,
+    'Dewgong': 120.0,
+    'Grimer': 30.0,
+    'Muk': 30.0,
+    'Shellder': 4.0,
+    'Cloyster': 132.5,
+    'Gastly': 0.1,
+    'Haunter': 0.1,
+    'Gengar': 40.5,
+    'Onix': 210.0,
+    'Drowzee': 32.4,
+    'Hypno': 75.6,
+    'Krabby': 6.5,
+    'Kingler': 60.0,
+    'Voltorb': 10.4,
+    'Electrode': 66.6,
+    'Exeggcute': 2.5,
+    'Exeggutor': 120.0,
+    'Cubone': 6.5,
+    'Marowak': 45.0,
+    'Hitmonlee': 49.8,
+    'Hitmonchan': 50.2,
+    'Lickitung': 65.5,
+    'Koffing': 1.0,
+    'Weezing': 9.5,
+    'Rhyhorn': 115.0,
+    'Rhydon': 120.0,
+    'Chansey': 34.6,
+    'Tangela': 35.0,
+    'Kangaskhan': 80.0,
+    'Horsea': 8.0,
+    'Seadra': 25.0,
+    'Goldeen': 15.0,
+    'Seaking': 39.0,
+    'Staryu': 34.5,
+    'Starmie': 80.0,
+    'Mr. Mime': 54.5,
+    'Scyther': 56.0,
+    'Jynx': 40.6,
+    'Electabuzz': 30.0,
+    'Magmar': 44.5,
+    'Pinsir': 55.0,
+    'Tauros': 88.4,
+    'Magikarp': 10.0,
+    'Gyarados': 235.0,
+    'Lapras': 220.0,
+    'Ditto': 4.0,
+    'Eevee': 6.5,
+    'Vaporeon': 29.0,
+    'Jolteon': 24.5,
+    'Flareon': 25.0,
+    'Porygon': 36.5,
+    'Omanyte': 7.5,
+    'Omastar': 35.0,
+    'Kabuto': 11.5,
+    'Kabutops': 40.5,
+    'Aerodactyl': 59.0,
+    'Snorlax': 460.0,
+    'Articuno': 55.4,
+    'Zapdos': 52.6,
+    'Moltres': 60.0,
+    'Dratini': 3.3,
+    'Dragonair': 16.5,
+    'Dragonite': 210.0,
+    'Mewtwo': 122.0,
+    'Mew': 4.0,
+    'Chikorita': 6.4,
+    'Bayleef': 15.8,
+    'Meganium': 100.5,
+    'Cyndaquil': 7.9,
+    'Quilava': 19.0,
+    'Typhlosion': 79.5,
+    'Totodile': 9.5,
+    'Croconaw': 25.0,
+    'Feraligatr': 88.8,
+    'Sentret': 6.0,
+    'Furret': 32.5,
+    'Hoothoot': 21.2,
+    'Noctowl': 40.8,
+    'Ledyba': 10.8,
+    'Ledian': 35.6,
+    'Spinarak': 8.5,
+    'Ariados': 33.5,
+    'Crobat': 75.0,
+    'Chinchou': 12.0,
+    'Lanturn': 22.5,
+    'Pichu': 2.0,
+    'Cleffa': 3.0,
+    'Igglybuff': 1.0,
+    'Togepi': 1.5,
+    'Togetic': 3.2,
+    'Natu': 2.0,
+    'Xatu': 15.0,
+    'Mareep': 7.8,
+    'Flaaffy': 13.3,
+    'Ampharos': 61.5,
+    'Bellossom': 5.8,
+    'Marill': 8.5,
+    'Azumarill': 28.5,
+    'Sudowoodo': 38.0,
+    'Politoed': 33.9,
+    'Hoppip': 0.5,
+    'Skiploom': 1.0,
+    'Jumpluff': 3.0,
+    'Aipom': 11.5,
+    'Sunkern': 1.8,
+    'Sunflora': 8.5,
+    'Yanma': 38.0,
+    'Wooper': 8.5,
+    'Quagsire': 75.0,
+    'Espeon': 26.5,
+    'Umbreon': 27.0,
+    'Murkrow': 2.1,
+    'Slowking': 79.5,
+    'Misdreavus': 1.0,
+    'Unown': 5.0,
+    'Wobbuffet': 28.5,
+    'Girafarig': 41.5,
+    'Pineco': 7.2,
+    'Forretress': 125.8,
+    'Dunsparce': 14.0,
+    'Gligar': 64.8,
+    'Steelix': 400.0,
+    'Snubbull': 7.8,
+    'Granbull': 48.7,
+    'Qwilfish': 3.9,
+    'Scizor': 118.0,
+    'Shuckle': 20.5,
+    'Heracross': 54.0,
+    'Sneasel': 28.0,
+    'Teddiursa': 8.8,
+    'Ursaring': 125.8,
+    'Slugma': 35.0,
+    'Magcargo': 55.0,
+    'Swinub': 6.5,
+    'Piloswine': 55.8,
+    'Corsola': 5.0,
+    'Remoraid': 12.0,
+    'Octillery': 28.5,
+    'Delibird': 16.0,
+    'Mantine': 220.0,
+    'Skarmory': 50.5,
+    'Houndour': 10.8,
+    'Houndoom': 35.0,
+    'Kingdra': 152.0,
+    'Phanpy': 33.5,
+    'Donphan': 120.0,
+    'Porygon2': 32.5,
+    'Stantler': 71.2,
+    'Smeargle': 58.0,
+    'Tyrogue': 21.0,
+    'Hitmontop': 48.0,
+    'Smoochum': 6.0,
+    'Elekid': 23.5,
+    'Magby': 21.4,
+    'Miltank': 75.5,
+    'Blissey': 46.8,
+    'Raikou': 178.0,
+    'Entei': 198.0,
+    'Suicune': 187.0,
+    'Larvitar': 72.0,
+    'Pupitar': 152.0,
+    'Tyranitar': 202.0,
+    'Lugia': 216.0,
+    'Ho-Oh': 199.0,
+    'Celebi': 5.0,
+}
+
+
+OHKO = {"fissure", "guillotine", "horn drill"}
+RECOIL_DIV = {"double edge": 4, "take down": 4, "submission": 4, "struggle": 4}
+DRAIN = {"absorb", "mega drain", "giga drain", "leech life", "dream eater"}
+CHARGE_MOVES = {"fly", "dig", "solar beam", "skull bash", "sky attack", "razor wind"}
+HIGH_CRIT = {"slash", "crabhammer", "karate chop", "cross chop", "razor leaf", "aeroblast"}
+NEVER_MISS = {"swift", "vital throw", "feint attack"}
+POWDER = {"poison powder", "sleep powder", "stun spore", "spore", "cotton spore", "poison gas"}
+CRASH = {"jump kick", "high jump kick"}
+RAMPAGE = {"thrash", "outrage", "petal dance"}
+DIG_HIT = {"earthquake", "magnitude", "fissure"}
+FLY_HIT = {"thunder", "twister", "gust", "sky attack"}
+HP_TYPES = [
+    "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel",
+    "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark",
+]
+FLINCH = {
+    "bite": 30, "bone club": 10, "headbutt": 30, "hyper fang": 10,
+    "rock slide": 30, "stomp": 30, "waterfall": 20, "snore": 30,
+    "twister": 20, "sky attack": 30,
+}
+MULTI_HIT = {
+    "double kick": (2, 2), "bonemerang": (2, 2), "twineedle": (2, 2),
+    "double slap": (2, 5), "comet punch": (2, 5), "fury attack": (2, 5),
+    "pin missile": (2, 5), "spike cannon": (2, 5), "barrage": (2, 5),
+    "fury swipes": (2, 5), "bone rush": (2, 5),
+}
+HITS_FOE = {
+    "mean look", "spider web", "encore", "disable", "spite", "counter", "mirror coat",
+    "beat up", "super fang", "dragon rage", "seismic toss", "night shade", "sonic boom",
+    "psywave", "flail", "reversal", "present", "fissure", "guillotine", "horn drill",
+    "low kick", "magnitude", "return", "frustration",
+}
+METRONOME_BAN = {
+    "metronome", "mirror move", "sleep talk", "sketch", "struggle", "mimic",
+    "protect", "detect", "destiny bond", "snore", "bide", "counter", "mirror coat",
+}
+CHARGE_LINE = {
+    "fly": "flew up high!",
+    "dig": "dug underground!",
+    "solar beam": "took in sunlight!",
+    "skull bash": "tucked in its head!",
+    "sky attack": "became cloaked in a harsh light!",
+    "razor wind": "whipped up a whirlwind!",
+}
+
+
+def pretty_move(key: str) -> str:
+    return " ".join(part.capitalize() for part in (key or "").split())
+
+
+def blank_volatile() -> dict:
+    return {
+        "mist": 0, "safeguard": 0, "reflect": 0, "light_screen": 0,
+        "substitute": 0, "lock_on": False, "encore_move": "", "encore_turns": 0,
+        "destiny": False, "perish": 0, "mean_look": False, "partial": 0,
+        "focus": False, "charge": "", "recharge": False,
+        "bide_turns": 0, "bide_dmg": 0, "taken_dmg": 0, "taken_cat": "",
+        "rollout": 0, "fury": 0, "lock_move": "", "lock_turns": 0,
+        "disabled": "", "disable_turns": 0, "endure": False,
+        "future_turns": 0, "future_dmg": 0, "nightmare": False, "cursed": False,
+        "types": None, "spikes": 0, "transformed": False, "curled": False,
+        "infatuated": False, "flinch": False,
+    }
+
+
+def flail_power(hp: int, maximum: int) -> int:
+    if maximum <= 0:
+        return 20
+    ratio = hp / maximum
+    if ratio >= 0.6875:
+        return 20
+    if ratio >= 0.3542:
+        return 40
+    if ratio >= 0.2083:
+        return 80
+    if ratio >= 0.1042:
+        return 100
+    if ratio >= 0.0417:
+        return 150
+    return 200
+
+
+def low_kick_power(name: str) -> int:
+    kg = WEIGHT_KG.get(name, 40)
+    if kg < 10:
+        return 20
+    if kg < 25:
+        return 40
+    if kg < 50:
+        return 60
+    if kg < 100:
+        return 80
+    if kg < 200:
+        return 100
+    return 120
+
+
+def hidden_power_info(mon) -> tuple:
+    iv = mon.get("ivs") or {}
+
+    def bit(key):
+        try:
+            return int(iv.get(key, 0)) & 1
+        except (TypeError, ValueError):
+            return 0
+
+    idx = (bit("hp") + 2 * bit("atk") + 4 * bit("def") + 8 * bit("spe") + 16 * bit("spa") + 32 * bit("spd")) * 15 // 63
+    idx = max(0, min(15, idx))
+    total = 0
+    for key in ("hp", "atk", "def", "spa", "spd", "spe"):
+        try:
+            total += int(iv.get(key, 0))
+        except (TypeError, ValueError):
+            pass
+    power = 30 + (total * 40 // 186)
+    return HP_TYPES[idx], max(30, min(70, power))
+
+
+def _base_atk(name) -> int:
+    tup = BASE_STATS.get(name, (50, 50, 50, 50, 50, 50))
+    return int(tup[1])
+
+
+def roll_magnitude():
+    roll = random.randint(1, 100)
+    bands = (
+        (5, 4, 10),
+        (15, 5, 30),
+        (35, 6, 50),
+        (65, 7, 70),
+        (85, 8, 90),
+        (95, 9, 110),
+        (100, 10, 150),
+    )
+    for cap, mag, power in bands:
+        if roll <= cap:
+            return mag, power
+    return 10, 150
+
+
+def roll_multi(lo: int, hi: int) -> int:
+    if lo == hi:
+        return lo
+    roll = random.random()
+    if roll < 0.375:
+        return 2
+    if roll < 0.75:
+        return 3
+    if roll < 0.875:
+        return 4
+    return 5
+
+
 def calc_damage(level: int, power: int, atk: int, defense: int, mult: float = 1.0) -> int:
     if power <= 0:
         return 0
@@ -832,6 +1241,7 @@ PRIORITY = {
     "extreme speed": 2,
     "quick attack": 1,
     "mach punch": 1,
+    "vital throw": -1,
 }
 PROTECT_MOVES = {"protect", "detect"}
 PHAZING_MOVES = {"roar", "whirlwind"}
@@ -1011,6 +1421,11 @@ class BattleView(discord.ui.View):
         self.battle = battle
         self.message = None
         self.current_turn = battle["player_id"]
+        self._striking = None
+        self._meta = 0
+        self._shaped = None
+        self._drop_from = None
+        self._sub_blocked = False
 
     async def on_timeout(self):
         self._persist()
@@ -1037,20 +1452,21 @@ class BattleView(discord.ui.View):
             self.add_item(back)
             return
         prefix = "p" if is_player else "o"
-        moves = get_moves(mon)
+        moves = self._choosable_moves(is_player, mon)
         style = discord.ButtonStyle.success if is_player else discord.ButtonStyle.secondary
         buttons = []
         for i, move in enumerate(moves):
             btn = discord.ui.Button(label=str(move)[:80], style=style, custom_id=f"{prefix}_{i}")
             btn.callback = self.move_callback
             buttons.append(btn)
-        if self._bench(user_id, mon.get("id")):
-            swap = discord.ui.Button(label="Swap", style=discord.ButtonStyle.primary, custom_id="swap")
-            swap.callback = self.swap_callback
-            buttons.append(swap)
-        flee = discord.ui.Button(label="Flee", style=discord.ButtonStyle.danger, custom_id="flee")
-        flee.callback = self.flee_callback
-        buttons.append(flee)
+        if not self._cant_switch(is_player):
+            if self._bench(user_id, mon.get("id")):
+                swap = discord.ui.Button(label="Swap", style=discord.ButtonStyle.primary, custom_id="swap")
+                swap.callback = self.swap_callback
+                buttons.append(swap)
+            flee = discord.ui.Button(label="Flee", style=discord.ButtonStyle.danger, custom_id="flee")
+            flee.callback = self.flee_callback
+            buttons.append(flee)
         for n, btn in enumerate(buttons):
             btn.row = n // 5
             self.add_item(btn)
@@ -1065,8 +1481,8 @@ class BattleView(discord.ui.View):
         side, idx_str = custom_id.split("_")
         idx = int(idx_str)
         mon = self.battle["player_mon"] if side == "p" else self.battle["opponent_mon"]
-        moves = get_moves(mon)
-        move = moves[idx] if idx < len(moves) else "Tackle"
+        moves = self._choosable_moves(side == "p", mon)
+        move = moves[idx] if idx < len(moves) else "Struggle"
         await self.do_turn(interaction, move, side)
 
     async def flee_callback(self, interaction: discord.Interaction):
@@ -1076,6 +1492,9 @@ class BattleView(discord.ui.View):
         b = self.battle
         is_player = interaction.user.id == b["player_id"]
         mon = b["player_mon"] if is_player else b["opponent_mon"]
+        if self._cant_switch(is_player):
+            await interaction.response.send_message(f"**{mon['name']}** can't escape!", ephemeral=True)
+            return
         self._persist()
         embed = discord.Embed(
             title=random.choice(FLEE_LINES),
@@ -1113,6 +1532,9 @@ class BattleView(discord.ui.View):
         if interaction.user.id != self.current_turn:
             await interaction.response.send_message("Not your turn.", ephemeral=True)
             return
+        if self._cant_switch(interaction.user.id == self.battle["player_id"]):
+            await interaction.response.send_message("You can't switch out!", ephemeral=True)
+            return
         self.make_buttons(swap_pick=True)
         choices = getattr(self, "swap_choices", None) or []
         if not choices:
@@ -1133,30 +1555,789 @@ class BattleView(discord.ui.View):
             view=self,
         )
 
-    def _bring_in(self, is_player: bool, new_mon) -> str:
+    def _asleep(self, is_player: bool) -> bool:
+        status = self.battle.get("player_status" if is_player else "opponent_status")
+        return bool(status and status.get("name") == "sleep")
+
+    def _move_eff(self, mtype, dtypes, digging, defender_is_player) -> float:
+        if digging:
+            return 1.0
+        eff = type_effectiveness(mtype, dtypes)
+        if (
+            eff == 0
+            and mtype in ("Normal", "Fighting")
+            and self._vol(defender_is_player).get("foresight")
+            and "Ghost" in (dtypes or [])
+        ):
+            stripped = [typing for typing in dtypes if typing != "Ghost"]
+            return type_effectiveness(mtype, stripped or ["Normal"])
+        return eff
+
+    def _vol(self, is_player: bool) -> dict:
+        key = "player_vol" if is_player else "opponent_vol"
+        vol = self.battle.get(key)
+        if not isinstance(vol, dict):
+            vol = blank_volatile()
+            self.battle[key] = vol
+        return vol
+
+    def _types(self, is_player: bool) -> list:
+        vol = self._vol(is_player)
+        if vol.get("types"):
+            return list(vol["types"])
+        mon = self.battle["player_mon"] if is_player else self.battle["opponent_mon"]
+        return list(TYPES.get(mon.get("name"), ["Normal"]))
+
+    def _cant_switch(self, is_player: bool) -> bool:
+        vol = self._vol(is_player)
+        return bool(vol.get("mean_look") or vol.get("partial"))
+
+    def _side_mon(self, is_player: bool):
+        return self.battle["player_mon"] if is_player else self.battle["opponent_mon"]
+
+    def _hp_key(self, is_player: bool) -> str:
+        return "player_hp" if is_player else "opponent_hp"
+
+    def _has_backup(self, is_player: bool) -> bool:
         b = self.battle
-        if is_player:
-            old = b["player_mon"]
-            self._save_hp(b["player_id"], old, b["player_hp"])
-            b["player_mon"] = new_mon
-            b["player_hp"] = current_or_full(new_mon)
-            b["player_stages"] = blank_stages()
-            b["player_status"] = None
-            b["player_confusion"] = 0
-            b["player_seeded"] = False
-            b["player_protect"] = False
-            b["player_last"] = ""
+        uid = b["player_id"] if is_player else b.get("opponent_id")
+        if not uid:
+            return False
+        user = storage.data.get("users", {}).get(str(uid), {})
+        mon = self._side_mon(is_player)
+        return get_next_healthy_team_mon(user, exclude_id=mon.get("id")) is not None
+
+    def _out(self, is_player: bool) -> bool:
+        return self.battle[self._hp_key(is_player)] <= 0 and not self._has_backup(is_player)
+
+    def _choosable_moves(self, is_player: bool, mon) -> list:
+        vol = self._vol(is_player)
+        if vol.get("recharge"):
+            return ["Recharge"]
+        if vol.get("bide_turns"):
+            return ["Bide"]
+        if vol.get("charge"):
+            return [pretty_move(vol["charge"])]
+        if vol.get("lock_turns") and vol.get("lock_move"):
+            return [vol["lock_move"]]
+        if vol.get("encore_turns") and vol.get("encore_move"):
+            return [vol["encore_move"]]
+        banned = (vol.get("disabled") or "").lower()
+        moves = [m for m in get_moves(mon) if m.lower() != banned]
+        return moves or ["Struggle"]
+
+    def _hurt(self, target_is_player: bool, dmg: int, category: str, *, through=False, false_swipe=False):
+        b = self.battle
+        hp_key = self._hp_key(target_is_player)
+        vol = self._vol(target_is_player)
+        mon = self._side_mon(target_is_player)
+        name = mon["name"]
+        dmg = max(0, int(dmg))
+        if dmg <= 0 or b[hp_key] <= 0:
+            return "", False
+        if not through and vol.get("substitute"):
+            if dmg >= vol["substitute"]:
+                vol["substitute"] = 0
+                return f"**{name}**'s substitute broke!\n", False
+            vol["substitute"] -= dmg
+            return f"The substitute took the hit for **{name}**!\n", False
+        note = ""
+        if false_swipe:
+            dmg = min(dmg, b[hp_key] - 1)
+        if vol.get("endure") and dmg >= b[hp_key]:
+            dmg = max(0, b[hp_key] - 1)
+            note = f"**{name}** endured the hit!\n"
+        b[hp_key] = max(0, b[hp_key] - dmg)
+        vol["taken_dmg"] = int(vol.get("taken_dmg") or 0) + dmg
+        if category in ("physical", "special"):
+            vol["taken_cat"] = category
+        if vol.get("bide_turns") and dmg:
+            vol["bide_dmg"] = int(vol.get("bide_dmg") or 0) + dmg
+        return note, b[hp_key] <= 0
+
+    def _heal_side(self, is_player: bool, amount: int) -> int:
+        b = self.battle
+        mon = self._side_mon(is_player)
+        key = self._hp_key(is_player)
+        gained = max(0, min(max_hp(mon) - b[key], int(amount)))
+        b[key] += gained
+        return gained
+
+    def _invulnerable(self, defender_is_player: bool, move_key: str) -> bool:
+        charge = self._vol(defender_is_player).get("charge") or ""
+        if charge == "fly":
+            return move_key not in FLY_HIT
+        if charge == "dig":
+            return move_key not in DIG_HIT
+        return False
+
+    def _missed(self, acc, attacker_is_player, move_key, defender_is_player) -> bool:
+        if self._invulnerable(defender_is_player, move_key):
+            return True
+        vol = self._vol(attacker_is_player)
+        sure = move_key in NEVER_MISS or vol.get("lock_on")
+        if vol.get("lock_on"):
+            vol["lock_on"] = False
+        if sure:
+            return False
+        return random.uniform(0, 100) > self._hit_chance(acc, attacker_is_player)
+
+    def _raw_damage(self, attacker_is_player, power, category, mtype, move_key, *, fixed=None, false_swipe=False, halve_def=False, crit_ok=True, apply=True):
+        b = self.battle
+        attacker = self._side_mon(attacker_is_player)
+        defender = self._side_mon(not attacker_is_player)
+        d_is = not attacker_is_player
+        dtypes = self._types(d_is)
+        atypes = self._types(attacker_is_player)
+        dname = defender["name"]
+        digging = (self._vol(d_is).get("charge") == "dig") and move_key in DIG_HIT
+        extra = ""
+        if fixed is None:
+            eff = self._move_eff(mtype, dtypes, digging, d_is)
+            if eff == 0:
+                return f"It doesn't affect **{dname}**...\n", 0, False
+            status = b.get("player_status" if attacker_is_player else "opponent_status")
+            atk = get_attack_stat(attacker, category, self._stages_for(attacker_is_player), status)
+            defense = get_defense_stat(defender, category, self._stages_for(d_is))
+            if halve_def:
+                defense = max(1, defense // 2)
+            mult = eff * (1.5 if mtype in atypes else 1.0)
+            weather = b.get("weather")
+            if weather == "rain":
+                if mtype == "Water":
+                    mult *= 1.5
+                elif mtype == "Fire":
+                    mult *= 0.5
+            elif weather == "sun":
+                if mtype == "Fire":
+                    mult *= 1.5
+                elif mtype == "Water":
+                    mult *= 0.5
+            crit = False
+            if crit_ok:
+                rate = 0.25 if (move_key in HIGH_CRIT or self._vol(attacker_is_player).get("focus")) else 0.0625
+                if random.random() < rate:
+                    crit = True
+                    mult *= 2
+            if not crit:
+                if category == "physical" and self._vol(d_is).get("reflect"):
+                    mult *= 0.5
+                elif category == "special" and self._vol(d_is).get("light_screen"):
+                    mult *= 0.5
+            dmg = calc_damage(attacker.get("level", 1), power, atk, defense, mult)
+            if crit:
+                extra += "A critical hit!\n"
+            if eff > 1:
+                extra += "It's super effective!\n"
+            elif eff < 1:
+                extra += "It's not very effective...\n"
         else:
-            old = b["opponent_mon"]
-            self._save_hp(b.get("opponent_id"), old, b["opponent_hp"])
-            b["opponent_mon"] = new_mon
-            b["opponent_hp"] = current_or_full(new_mon)
-            b["opponent_stages"] = blank_stages()
-            b["opponent_status"] = None
-            b["opponent_confusion"] = 0
-            b["opponent_seeded"] = False
-            b["opponent_protect"] = False
-            b["opponent_last"] = ""
+            eff = self._move_eff(mtype, dtypes, digging, d_is)
+            if eff == 0:
+                return f"It doesn't affect **{dname}**...\n", 0, False
+            dmg = max(0, int(fixed))
+        if not apply:
+            return extra, dmg, False
+        if move_key in OHKO and self._vol(d_is).get("substitute"):
+            return "But it failed!\n", 0, False
+        hurt, dead = self._hurt(d_is, dmg, category, false_swipe=false_swipe)
+        self._sub_blocked = "substitute" in hurt
+        return f"({dmg} damage)\n{extra}{hurt}", dmg, dead
+
+    def _crash(self, attacker_is_player, move) -> str:
+        mon = self._side_mon(attacker_is_player)
+        dmg = max(1, max_hp(mon) // 8)
+        hurt, dead = self._hurt(attacker_is_player, dmg, "typeless", through=True)
+        return f"**{mon['name']}** kept going and crashed! ({dmg})\n{hurt}"
+
+    def _confuse_self(self, is_player: bool) -> str:
+        b = self.battle
+        key = "player_confusion" if is_player else "opponent_confusion"
+        name = self._side_mon(is_player)["name"]
+        if b.get(key):
+            return ""
+        b[key] = random.randint(2, 4)
+        return f"**{name}** became confused!\n"
+
+    def _break_lock(self, is_player: bool, key: str) -> str:
+        vol = self._vol(is_player)
+        text = ""
+        if vol.get("lock_move") and (not key or vol.get("lock_move", "").lower() == key):
+            vol["lock_turns"] = 0
+            vol["lock_move"] = ""
+            vol["rollout"] = 0
+            if key in RAMPAGE:
+                text += self._confuse_self(is_player)
+        if key == "fury cutter":
+            vol["fury"] = 0
+        return text
+
+    def _after_hit(self, attacker_is_player, key, dmg, defender_dead) -> str:
+        b = self.battle
+        vol = self._vol(attacker_is_player)
+        foe = self._vol(not attacker_is_player)
+        name = self._side_mon(attacker_is_player)["name"]
+        dname = self._side_mon(not attacker_is_player)["name"]
+        log = ""
+        if dmg and key in DRAIN:
+            gained = self._heal_side(attacker_is_player, max(1, dmg // 2))
+            if gained:
+                log += f"**{name}** restored {gained} HP!\n"
+        if dmg and key in RECOIL_DIV and b[self._hp_key(attacker_is_player)] > 0:
+            rec = max(1, dmg // RECOIL_DIV[key])
+            hurt, dead = self._hurt(attacker_is_player, rec, "typeless", through=True)
+            log += f"**{name}** is hit with recoil! ({rec})\n{hurt}"
+        if key in ("explosion", "self destruct"):
+            b[self._hp_key(attacker_is_player)] = 0
+        if key == "hyper beam":
+            vol["recharge"] = True
+        if key == "rapid spin" and dmg:
+            if vol.get("partial") or vol.get("mean_look") or vol.get("spikes"):
+                vol["partial"] = 0
+                vol["mean_look"] = False
+                vol["spikes"] = 0
+                log += f"**{name}** spun free!\n"
+        if key == "defense curl":
+            vol["curled"] = True
+        if key == "rollout" and dmg:
+            vol["rollout"] = int(vol.get("rollout") or 0) + 1
+        if key == "fury cutter" and dmg:
+            vol["fury"] = min(4, int(vol.get("fury") or 0) + 1)
+        if vol.get("lock_move", "").lower() == key and vol.get("lock_turns"):
+            vol["lock_turns"] -= 1
+            if vol["lock_turns"] <= 0:
+                vol["lock_move"] = ""
+                vol["rollout"] = 0
+                if key in RAMPAGE:
+                    log += self._confuse_self(attacker_is_player).replace("became confused", "became confused from fatigue")
+        chance = FLINCH.get(key, 0)
+        acted = b.get("player_acted" if not attacker_is_player else "opponent_acted")
+        if chance and dmg and not defender_dead and not acted and random.randint(1, 100) <= chance:
+            foe["flinch"] = True
+        return log
+
+    def _bide_continue(self, is_player: bool):
+        vol = self._vol(is_player)
+        name = self._side_mon(is_player)["name"]
+        vol["bide_turns"] = int(vol.get("bide_turns") or 0) - 1
+        if vol["bide_turns"] > 0:
+            return f"**{name}** is storing energy!\n", False
+        dmg = int(vol.get("bide_dmg") or 0) * 2
+        vol["bide_dmg"] = 0
+        if dmg <= 0:
+            return f"**{name}** unleashed its energy! But it failed!\n", False
+        hurt, dead = self._hurt(not is_player, dmg, "physical")
+        return f"**{name}** unleashed its energy!\n({dmg} damage)\n{hurt}", dead
+
+    def _beat_up(self, attacker_is_player, move, acc) -> tuple:
+        b = self.battle
+        aname = self._side_mon(attacker_is_player)["name"]
+        d_is = not attacker_is_player
+        uid = b["player_id"] if attacker_is_player else b.get("opponent_id")
+        user = storage.data.get("users", {}).get(str(uid), {}) if uid else {}
+        mons = []
+        if user:
+            by_id = {m.get("id"): m for m in user.get("pokemon", []) if m.get("id")}
+            for mid in user.get("team") or []:
+                mon = by_id.get(mid)
+                if mon and not is_fainted(mon):
+                    mons.append(mon)
+        if not mons:
+            mons = [self._side_mon(attacker_is_player)]
+        if self._missed(acc, attacker_is_player, "beat up", d_is):
+            return f"**{aname}** used **{move}**! It missed!\n", False
+        log = f"**{aname}** used **Beat Up**!\n"
+        hits = 0
+        dead = False
+        for mon in mons:
+            if b[self._hp_key(d_is)] <= 0:
+                break
+            base = 0
+            stats = mon.get("stats") or {}
+            try:
+                base = int(stats.get("atk") or 0)
+            except (TypeError, ValueError):
+                base = 0
+            if not base:
+                base = _base_atk(mon.get("name"))
+            power = max(1, base // 10 + 5)
+            piece, dmg, dead = self._raw_damage(
+                attacker_is_player, power, "physical", "Dark", "beat up", crit_ok=False,
+            )
+            if dmg:
+                hits += 1
+                log += f"**{mon['name']}**'s attack! {piece}"
+            if dead:
+                break
+        if hits == 0 and not dead:
+            log += "But it failed!\n"
+        elif hits:
+            log += f"Hit {hits} times!\n"
+        return log, dead
+
+    def _try_special(self, attacker_is_player, move, key):
+        b = self.battle
+        aname = self._side_mon(attacker_is_player)["name"]
+        dname = self._side_mon(not attacker_is_player)["name"]
+        vol = self._vol(attacker_is_player)
+        foe = self._vol(not attacker_is_player)
+        used = f"**{aname}** used **{move}**!\n"
+
+        if key == "splash":
+            return used + "But nothing happened!\n", False
+        if key == "teleport":
+            if b.get("opponent_id"):
+                return used + "But it failed!\n", False
+            b["force_end"] = True
+            return used + f"**{aname}** teleported away!\n", False
+        if key == "sleep talk" or (key == "snore" and not self._asleep(attacker_is_player)):
+            return used + "But it failed!\n", False
+        if key == "snore":
+            return None
+        if key == "focus energy":
+            if vol.get("focus"):
+                return used + "But it failed!\n", False
+            vol["focus"] = True
+            return used + f"**{aname}** is getting pumped!\n", False
+        if key == "endure":
+            vol["endure"] = True
+            return used + f"**{aname}** braced itself!\n", False
+        if key == "destiny bond":
+            vol["destiny"] = True
+            return used + f"**{aname}** is trying to take its foe down with it!\n", False
+        if key == "bide":
+            vol["bide_turns"] = 2
+            vol["bide_dmg"] = 0
+            return used + f"**{aname}** is storing energy!\n", False
+        if key in ("lock on", "mind reader"):
+            vol["lock_on"] = True
+            return used + f"**{aname}** took aim!\n", False
+        if key == "substitute":
+            if vol.get("substitute"):
+                return used + "But it failed!\n", False
+            cost = max(1, max_hp(self._side_mon(attacker_is_player)) // 4)
+            if b[self._hp_key(attacker_is_player)] <= cost:
+                return used + "But it failed!\n", False
+            b[self._hp_key(attacker_is_player)] -= cost
+            vol["substitute"] = cost
+            return used + f"**{aname}** made a substitute!\n", False
+        if key in ("light screen", "reflect", "mist", "safeguard"):
+            field = {"light screen": "light_screen", "reflect": "reflect", "mist": "mist", "safeguard": "safeguard"}[key]
+            if vol.get(field):
+                return used + "But it failed!\n", False
+            vol[field] = 5
+            lines = {
+                "light screen": "Light Screen raised special defense!",
+                "reflect": "Reflect raised defense!",
+                "mist": "Mist shrouded the field!",
+                "safeguard": "Safeguard prevents status!",
+            }
+            return used + lines[key] + "\n", False
+        if key == "belly drum":
+            mx = max_hp(self._side_mon(attacker_is_player))
+            if b[self._hp_key(attacker_is_player)] <= mx // 2:
+                return used + "But it failed!\n", False
+            if self._stages_for(attacker_is_player).get("atk", 0) >= 6:
+                return used + "But it failed!\n", False
+            b[self._hp_key(attacker_is_player)] -= mx // 2
+            self._stages_for(attacker_is_player)["atk"] = 6
+            return used + f"**{aname}** cut its HP and maxed its Attack!\n", False
+        if key == "heal bell":
+            skey = "player_status" if attacker_is_player else "opponent_status"
+            ckey = "player_confusion" if attacker_is_player else "opponent_confusion"
+            b[skey] = None
+            b[ckey] = 0
+            return used + "A bell chimed!\n", False
+        if key == "pain split":
+            a = b[self._hp_key(attacker_is_player)]
+            d = b[self._hp_key(not attacker_is_player)]
+            avg = (a + d) // 2
+            b[self._hp_key(attacker_is_player)] = min(max_hp(self._side_mon(attacker_is_player)), avg)
+            b[self._hp_key(not attacker_is_player)] = min(max_hp(self._side_mon(not attacker_is_player)), avg)
+            return used + "The battlers shared their pain!\n", False
+        if key == "psych up":
+            src = self._stages_for(not attacker_is_player)
+            self.battle["player_stages" if attacker_is_player else "opponent_stages"] = dict(src)
+            return used + f"**{aname}** copied the foe's stat changes!\n", False
+        if key == "conversion":
+            for known in get_moves(self._side_mon(attacker_is_player)):
+                row = MOVES.get(known.lower())
+                if row and row[0] != "status":
+                    vol["types"] = [row[2]]
+                    return used + f"**{aname}** became **{row[2]}** type!\n", False
+            return used + "But it failed!\n", False
+        if key == "conversion 2":
+            last = b.get("opponent_last" if attacker_is_player else "player_last") or ""
+            row = MOVES.get(last)
+            if not row:
+                return used + "But it failed!\n", False
+            pick = None
+            for typing in TYPE_CHART:
+                if type_effectiveness(row[2], [typing]) < 1:
+                    pick = typing
+                    break
+            if not pick:
+                return used + "But it failed!\n", False
+            vol["types"] = [pick]
+            return used + f"**{aname}** became **{pick}** type!\n", False
+        if key == "curse":
+            if "Ghost" in self._types(attacker_is_player):
+                if foe.get("cursed"):
+                    return used + "But it failed!\n", False
+                mx = max_hp(self._side_mon(attacker_is_player))
+                if b[self._hp_key(attacker_is_player)] <= mx // 2:
+                    return used + "But it failed!\n", False
+                b[self._hp_key(attacker_is_player)] -= mx // 2
+                foe["cursed"] = True
+                return used + f"**{aname}** cut its HP and cursed **{dname}**!\n", False
+            self._drop_from = attacker_is_player
+            dropped = self._change_stats(attacker_is_player, (("spe", -1), ("atk", 1), ("def", 1)))
+            return used + dropped, False
+        if key == "perish song":
+            if vol.get("perish") or foe.get("perish"):
+                return used + "But it failed!\n", False
+            vol["perish"] = 3
+            foe["perish"] = 3
+            return used + "Both Pokémon will faint in three turns!\n", False
+        if key == "spikes":
+            if foe.get("spikes", 0) >= 3:
+                return used + "But it failed!\n", False
+            foe["spikes"] = int(foe.get("spikes") or 0) + 1
+            return used + "Spikes were scattered around the foe!\n", False
+        if key in ("mean look", "spider web"):
+            if foe.get("mean_look"):
+                return used + "But it failed!\n", False
+            foe["mean_look"] = True
+            return used + f"**{dname}** can no longer escape!\n", False
+        if key == "encore":
+            last = b.get("opponent_last" if attacker_is_player else "player_last") or ""
+            if not last or last in METRONOME_BAN or last == "encore":
+                return used + "But it failed!\n", False
+            foe["encore_move"] = pretty_move(last)
+            foe["encore_turns"] = 4
+            return used + f"**{dname}** got an encore!\n", False
+        if key == "disable":
+            last = b.get("opponent_last" if attacker_is_player else "player_last") or ""
+            if not last:
+                return used + "But it failed!\n", False
+            foe["disabled"] = last
+            foe["disable_turns"] = random.randint(2, 5) + 1
+            return used + f"**{dname}**'s **{pretty_move(last)}** was disabled!\n", False
+        if key == "spite":
+            last = b.get("opponent_last" if attacker_is_player else "player_last") or ""
+            if not last:
+                return used + "But it failed!\n", False
+            foe["disabled"] = last
+            foe["disable_turns"] = 3
+            return used + f"It cut the PP of **{dname}**'s **{pretty_move(last)}**!\n", False
+        if key == "nightmare":
+            status = b.get("opponent_status" if attacker_is_player else "player_status")
+            if not status or status.get("name") != "sleep" or foe.get("nightmare"):
+                return used + "But it failed!\n", False
+            foe["nightmare"] = True
+            return used + f"**{dname}** fell into a nightmare!\n", False
+        if key == "future sight":
+            if foe.get("future_turns"):
+                return used + "But it failed!\n", False
+            piece, dmg, _dead = self._raw_damage(
+                attacker_is_player, 80, "special", "Psychic", "future sight", apply=False,
+            )
+            foe["future_turns"] = 3
+            foe["future_dmg"] = max(1, dmg or 1)
+            return used + f"**{aname}** foresaw an attack!\n", False
+        if key in ("counter", "mirror coat"):
+            need = "physical" if key == "counter" else "special"
+            if vol.get("taken_cat") != need or not vol.get("taken_dmg"):
+                return used + "But it failed!\n", False
+            dmg = int(vol["taken_dmg"]) * 2
+            hurt, dead = self._hurt(not attacker_is_player, dmg, "typeless")
+            return used + f"({dmg} damage)\n{hurt}", dead
+        if key == "present":
+            roll = random.random()
+            if roll < 0.2:
+                gained = self._heal_side(not attacker_is_player, max(1, max_hp(self._side_mon(not attacker_is_player)) // 4))
+                return used + f"**{dname}** restored {gained} HP!\n", False
+            self._shaped = {"power": 40 if roll < 0.6 else 80 if roll < 0.9 else 120}
+            return None
+        if key == "beat up":
+            return None
+        if key == "transform":
+            if vol.get("transformed"):
+                return used + "But it failed!\n", False
+            user = self._side_mon(attacker_is_player)
+            foe_mon = self._side_mon(not attacker_is_player)
+            user["name"] = foe_mon.get("name")
+            user["dex"] = foe_mon.get("dex")
+            user["stats"] = dict(foe_mon.get("stats") or {})
+            user["ivs"] = dict(foe_mon.get("ivs") or {})
+            user["evs"] = dict(foe_mon.get("evs") or {})
+            copied = list(get_moves(foe_mon))
+            user["moves"] = list(copied)
+            user["equipped"] = list(copied[:4])
+            src = self._stages_for(not attacker_is_player)
+            b["player_stages" if attacker_is_player else "opponent_stages"] = dict(src)
+            vol["types"] = list(self._types(not attacker_is_player))
+            vol["transformed"] = True
+            return used + f"**{aname}** transformed into **{foe_mon['name']}**!\n", False
+        if key == "metronome":
+            if getattr(self, "_meta", 0) >= 3:
+                return used + "But it failed!\n", False
+            pool = [name for name in MOVES if name not in METRONOME_BAN]
+            pick = random.choice(pool)
+            self._meta = getattr(self, "_meta", 0) + 1
+            try:
+                inner, dead = self._apply_move(attacker_is_player, pretty_move(pick))
+            finally:
+                self._meta -= 1
+            return used + inner, dead
+        if key == "mirror move":
+            last = b.get("opponent_last" if attacker_is_player else "player_last") or ""
+            if not last or last in ("mirror move", "struggle") or getattr(self, "_meta", 0) >= 3:
+                return used + "But it failed!\n", False
+            self._meta = getattr(self, "_meta", 0) + 1
+            try:
+                inner, dead = self._apply_move(attacker_is_player, pretty_move(last))
+            finally:
+                self._meta -= 1
+            return used + inner, dead
+        if key == "mimic":
+            last = b.get("opponent_last" if attacker_is_player else "player_last") or ""
+            if not last or last in ("mimic", "sketch", "struggle", "metronome", "mirror move"):
+                return used + "But it failed!\n", False
+            self._replace_move(attacker_is_player, "mimic", pretty_move(last), permanent=False)
+            return used + f"**{aname}** learned **{pretty_move(last)}**!\n", False
+        if key == "sketch":
+            last = b.get("opponent_last" if attacker_is_player else "player_last") or ""
+            if not last or last in ("sketch", "struggle", "metronome"):
+                return used + "But it failed!\n", False
+            self._replace_move(attacker_is_player, "sketch", pretty_move(last), permanent=True)
+            return used + f"**{aname}** sketched **{pretty_move(last)}**!\n", False
+        if key == "baton pass":
+            uid = b["player_id"] if attacker_is_player else b.get("opponent_id")
+            if not uid:
+                return used + "But it failed!\n", False
+            user = storage.data.get("users", {}).get(str(uid), {})
+            nxt = get_next_healthy_team_mon(user, exclude_id=self._side_mon(attacker_is_player).get("id"))
+            if not nxt:
+                return used + "But it failed!\n", False
+            keep = {}
+            for field in ("substitute", "mist", "reflect", "light_screen", "safeguard", "focus", "lock_on", "curled"):
+                if vol.get(field):
+                    keep[field] = vol[field]
+            old = self._bring_in(attacker_is_player, nxt, keep_stages=True, keep_vol=keep)
+            note = b.pop("entry_note", "") or ""
+            return used + f"**{old}**, come back!\nGo, **{nxt['name']}**!\n{note}", False
+        return None
+
+    def _replace_move(self, is_player: bool, old: str, new: str, permanent: bool):
+        mon = self._side_mon(is_player)
+
+        def swap(target):
+            if not isinstance(target, dict):
+                return
+            for field in ("moves", "equipped"):
+                if not target.get(field):
+                    continue
+                target[field] = [new if str(item).lower() == old.lower() else item for item in target[field]]
+
+        swap(mon)
+        if not permanent:
+            return
+        b = self.battle
+        uid = b["player_id"] if is_player else b.get("opponent_id")
+        if not uid or not mon.get("id"):
+            return
+        user = storage.data.get("users", {}).get(str(uid))
+        if not user:
+            return
+        for real in user.get("pokemon", []):
+            if real.get("id") == mon.get("id"):
+                swap(real)
+                storage.save()
+                return
+
+    def _residual(self, is_player: bool):
+        b = self.battle
+        vol = self._vol(is_player)
+        hp_key = self._hp_key(is_player)
+        if b[hp_key] <= 0:
+            return "", False
+        name = self._side_mon(is_player)["name"]
+        log = ""
+        for field in ("reflect", "light_screen", "mist", "safeguard", "encore_turns", "disable_turns"):
+            if vol.get(field):
+                vol[field] -= 1
+                if field == "encore_turns" and vol[field] <= 0:
+                    vol["encore_move"] = ""
+                if field == "disable_turns" and vol[field] <= 0:
+                    vol["disabled"] = ""
+        vol["endure"] = False
+        vol["flinch"] = False
+        if vol.get("partial"):
+            dmg = max(1, max_hp(self._side_mon(is_player)) // 16)
+            hurt, dead = self._hurt(is_player, dmg, "typeless", through=True)
+            vol["partial"] -= 1
+            log += f"**{name}** is hurt by the trap! ({dmg})\n{hurt}"
+            if vol["partial"] <= 0:
+                vol["partial"] = 0
+                log += f"**{name}** was freed!\n"
+            if dead:
+                return log, True
+        if vol.get("cursed") and b[hp_key] > 0:
+            dmg = max(1, max_hp(self._side_mon(is_player)) // 4)
+            hurt, dead = self._hurt(is_player, dmg, "typeless", through=True)
+            log += f"**{name}** is afflicted by the curse! ({dmg})\n{hurt}"
+            if dead:
+                return log, True
+        if vol.get("nightmare") and b[hp_key] > 0:
+            status = b.get("player_status" if is_player else "opponent_status")
+            if status and status.get("name") == "sleep":
+                dmg = max(1, max_hp(self._side_mon(is_player)) // 4)
+                hurt, dead = self._hurt(is_player, dmg, "typeless", through=True)
+                log += f"**{name}** is locked in a nightmare! ({dmg})\n{hurt}"
+                if dead:
+                    return log, True
+            else:
+                vol["nightmare"] = False
+        if vol.get("perish") and b[hp_key] > 0:
+            vol["perish"] -= 1
+            if vol["perish"] <= 0:
+                b[hp_key] = 0
+                log += f"**{name}**'s perish count hit zero!\n"
+                return log, True
+            log += f"**{name}**'s perish count is {vol['perish']}!\n"
+        if vol.get("future_turns") and b[hp_key] > 0:
+            vol["future_turns"] -= 1
+            if vol["future_turns"] <= 0:
+                dmg = int(vol.get("future_dmg") or 0)
+                vol["future_dmg"] = 0
+                if dmg:
+                    hurt, dead = self._hurt(is_player, dmg, "typeless")
+                    log += f"**{name}** took the future attack! ({dmg})\n{hurt}"
+                    if dead:
+                        return log, True
+        return log, False
+
+    async def _after_round(self):
+        log = ""
+        dead_sides = []
+        for is_player in (True, False):
+            piece, dead = self._residual(is_player)
+            log += piece
+            if dead:
+                dead_sides.append(is_player)
+        if dead_sides and self._out(True) and self._out(False):
+            self._mark_draw()
+            return log + "It's a draw!", True
+        for is_player in dead_sides:
+            if self.battle[self._hp_key(is_player)] > 0:
+                continue
+            extra, ended = await self._resolve_faint(is_player)
+            log += extra
+            if ended:
+                return log, True
+            log, ended = await self._flush_pending(log)
+            if ended:
+                return log, True
+        return log, False
+
+    async def _flush_pending(self, log: str):
+        b = self.battle
+        queue = b.setdefault("faint_queue", [])
+        if b.get("pending_faint") is not None:
+            side = b.pop("pending_faint")
+            if side not in queue:
+                queue.append(side)
+        guard = 0
+        ended = False
+        while queue and guard < 6:
+            guard += 1
+            side = queue.pop(0)
+            if b[self._hp_key(side)] > 0:
+                continue
+            extra, ended = await self._resolve_faint(side)
+            log += extra
+            if ended:
+                break
+        return log, ended
+
+
+    def _triple_kick(self, attacker_is_player, move, acc, mtype):
+        aname = self._side_mon(attacker_is_player)["name"]
+        log = f"**{aname}** used **{move}**!\n"
+        landed = 0
+        dead = False
+        total = 0
+        for power in (10, 20, 30):
+            if self.battle[self._hp_key(not attacker_is_player)] <= 0:
+                break
+            if self._missed(acc, attacker_is_player, "triple kick", not attacker_is_player):
+                if landed == 0:
+                    log += "It missed!\n"
+                break
+            piece, dmg, dead = self._raw_damage(
+                attacker_is_player, power, "physical", mtype, "triple kick",
+            )
+            log += piece
+            if not dmg:
+                break
+            landed += 1
+            total += dmg
+            if dead:
+                break
+        if landed:
+            log += f"Hit {landed} times!\n"
+            log += self._after_hit(attacker_is_player, "triple kick", total, dead)
+        return log, dead
+
+
+    def _bring_in(self, is_player: bool, new_mon, keep_stages=False, keep_vol=None) -> str:
+        b = self.battle
+        hp_key = self._hp_key(is_player)
+        mon_key = "player_mon" if is_player else "opponent_mon"
+        stage_key = "player_stages" if is_player else "opponent_stages"
+        status_key = "player_status" if is_player else "opponent_status"
+        conf_key = "player_confusion" if is_player else "opponent_confusion"
+        seed_key = "player_seeded" if is_player else "opponent_seeded"
+        prot_key = "player_protect" if is_player else "opponent_protect"
+        last_key = "player_last" if is_player else "opponent_last"
+        vol_key = "player_vol" if is_player else "opponent_vol"
+        uid = b["player_id"] if is_player else b.get("opponent_id")
+        old = b[mon_key]
+        self._save_hp(uid, old, b[hp_key])
+        old_vol = self._vol(is_player)
+        spikes = int(old_vol.get("spikes") or 0)
+        future_turns = int(old_vol.get("future_turns") or 0)
+        future_dmg = int(old_vol.get("future_dmg") or 0)
+        fresh = blank_volatile()
+        fresh["spikes"] = spikes
+        fresh["future_turns"] = future_turns
+        fresh["future_dmg"] = future_dmg
+        if keep_vol:
+            for field, value in keep_vol.items():
+                fresh[field] = value
+        b[vol_key] = fresh
+        if not keep_stages:
+            b[stage_key] = blank_stages()
+        b[status_key] = None
+        b[conf_key] = 0
+        b[seed_key] = False
+        b[prot_key] = False
+        b[last_key] = ""
+        mon = copy.deepcopy(new_mon)
+        b[mon_key] = mon
+        b[hp_key] = current_or_full(mon)
+        note = ""
+        if spikes and b[hp_key] > 0:
+            frac = 8 if spikes <= 1 else 6 if spikes == 2 else 4
+            dmg = max(1, max_hp(mon) // frac)
+            hurt, dead = self._hurt(is_player, dmg, "typeless", through=True)
+            note = f"Spikes dug into **{mon['name']}**! ({dmg})\n{hurt}"
+            if dead:
+                queue = b.setdefault("faint_queue", [])
+                if is_player not in queue:
+                    queue.append(is_player)
+        b["entry_note"] = note
         return old["name"]
 
     async def swap_pick_callback(self, interaction: discord.Interaction):
@@ -1179,7 +2360,14 @@ class BattleView(discord.ui.View):
         is_player = interaction.user.id == b["player_id"]
         choice = choices[idx]
         old_name = self._bring_in(is_player, choice)
-        log = f"**{old_name}**, come back!\nGo, **{choice['name']}**!\n"
+        note = b.pop("entry_note", "") or ""
+        log = f"**{old_name}**, come back!\nGo, **{choice['name']}**!\n{note}"
+        log, ended = await self._flush_pending(log)
+        if ended:
+            self._persist()
+            await interaction.response.edit_message(**self._end_kwargs(log))
+            self.stop()
+            return
         wlog, ended = await self._finish_round()
         log += wlog
         if ended:
@@ -1190,7 +2378,7 @@ class BattleView(discord.ui.View):
         ended = False
         if not b.get("opponent_id"):
             if is_player and b["opponent_hp"] > 0 and b["player_hp"] > 0:
-                blog, ended = await self._run_side(False, random.choice(get_moves(b["opponent_mon"])))
+                blog, ended = await self._run_side(False, random.choice(self._choosable_moves(False, b["opponent_mon"])))
                 log += blog
                 if not ended:
                     wlog, ended = await self._finish_round()
@@ -1216,9 +2404,8 @@ class BattleView(discord.ui.View):
 
     def _apply_move(self, attacker_is_player: bool, move: str):
         b = self.battle
-        attacker = b["player_mon"] if attacker_is_player else b["opponent_mon"]
-        defender = b["opponent_mon"] if attacker_is_player else b["player_mon"]
-        hp_key = "opponent_hp" if attacker_is_player else "player_hp"
+        attacker = self._side_mon(attacker_is_player)
+        defender = self._side_mon(not attacker_is_player)
         key = (move or "tackle").lower()
         row = MOVES.get(key)
         if row:
@@ -1228,9 +2415,11 @@ class BattleView(discord.ui.View):
             stat_changes, ailment, ailment_chance, stat_chance = (), "", 0, 0
         aname = attacker["name"]
         dname = defender["name"]
+        used = f"**{aname}** used **{move}**!\n"
+        atk_hp = self._hp_key(attacker_is_player)
+        def_hp = self._hp_key(not attacker_is_player)
 
         if key == "rest" or key.replace(" ", "-") in HEAL_HALF:
-            atk_hp = "player_hp" if attacker_is_player else "opponent_hp"
             mx = max_hp(attacker)
             if key == "rest":
                 b[atk_hp] = mx
@@ -1273,24 +2462,107 @@ class BattleView(discord.ui.View):
             b[flag] = True
             return f"**{aname}** used **{move}**!\n**{aname}** protected itself!\n", False
 
-        if key in PHAZING_MOVES:
-            self._note_last(attacker_is_player, key)
-            return f"**{aname}** used **{move}**!\n" + self._force_switch(not attacker_is_player), False
-
         if self._protected(attacker_is_player, key, category, power, stat_changes, ailment):
             self._note_last(attacker_is_player, key)
+            if key in ("explosion", "self destruct"):
+                b[atk_hp] = 0
             return f"**{aname}** used **{move}**!\n**{dname}** protected itself!\n", False
 
-        self._note_last(attacker_is_player, key)
+        if key in PHAZING_MOVES:
+            self._note_last(attacker_is_player, key)
+            return used + self._force_switch(not attacker_is_player), False
 
-        self_boost = (
-            category == "status"
-            and not ailment
-            and stat_changes
-            and all(delta >= 0 for _, delta in stat_changes)
-        )
-        if category == "status" and not ailment and not stat_changes:
-            return f"**{aname}** used **{move}**! Nothing happened.\n", False
+        self._note_last(attacker_is_player, key)
+        vol = self._vol(attacker_is_player)
+
+        if key in POWDER and "Grass" in self._types(not attacker_is_player):
+            return used + f"It doesn't affect **{dname}**...\n", False
+
+        if key == "dream eater":
+            foe_status = b.get("opponent_status" if attacker_is_player else "player_status")
+            if not foe_status or foe_status.get("name") != "sleep":
+                return used + "But it failed!\n", False
+
+        striking = getattr(self, "_striking", None)
+        paying = striking is attacker_is_player and vol.get("charge") == key
+        if key in CHARGE_MOVES and not paying:
+            if not (key == "solar beam" and b.get("weather") == "sun"):
+                vol["charge"] = key
+                extra = ""
+                if key == "skull bash":
+                    self._drop_from = attacker_is_player
+                    extra = self._change_stats(attacker_is_player, (("def", 1),))
+                line = CHARGE_LINE.get(key, "is charging!")
+                return used + f"**{aname}** {line}\n{extra}", False
+        if paying:
+            vol["charge"] = ""
+
+        special = self._try_special(attacker_is_player, move, key)
+        if special is not None:
+            return special
+
+        if key == "beat up":
+            return self._beat_up(attacker_is_player, move, acc)
+
+        shaped = getattr(self, "_shaped", None)
+        self._shaped = None
+        if isinstance(shaped, dict) and shaped.get("power"):
+            power = int(shaped["power"])
+
+        if key == "triple kick":
+            return self._triple_kick(attacker_is_player, move, acc, mtype)
+
+        if category == "status" and power <= 0 and not stat_changes and not ailment:
+            return used + "Nothing happened.\n", False
+
+        if key in RAMPAGE and not (vol.get("lock_move") or "").lower() == key:
+            vol["lock_move"] = move
+            vol["lock_turns"] = random.randint(2, 3)
+        if key == "rollout" and (vol.get("lock_move") or "").lower() != key:
+            vol["lock_move"] = move
+            vol["lock_turns"] = 5
+        if key != "fury cutter":
+            vol["fury"] = 0
+
+        note = ""
+        if key in ("flail", "reversal"):
+            power = flail_power(b[atk_hp], max_hp(attacker))
+        elif key == "low kick":
+            power = low_kick_power(defender.get("name"))
+        elif key == "return":
+            power = 102
+        elif key == "frustration":
+            power = 1
+        elif key == "fury cutter":
+            power = min(160, 10 * (2 ** int(vol.get("fury") or 0)))
+        elif key == "rollout":
+            power = min(480, 30 * (2 ** int(vol.get("rollout") or 0)))
+            if vol.get("curled"):
+                power = min(480, power * 2)
+        elif key == "hidden power":
+            mtype, power = hidden_power_info(attacker)
+            note = f"It's **{mtype}** type!\n"
+        elif key == "magnitude":
+            mag, power = roll_magnitude()
+            note = f"Magnitude {mag}!\n"
+
+        fixed = None
+        if key in OHKO:
+            if int(attacker.get("level", 1)) < int(defender.get("level", 1)):
+                return used + "But it failed!\n", False
+            acc = 30 + int(attacker.get("level", 1)) - int(defender.get("level", 1))
+            fixed = max(0, b[def_hp])
+        elif key == "dragon rage":
+            fixed = 40
+        elif key == "sonic boom":
+            fixed = 20
+        elif key in ("seismic toss", "night shade"):
+            fixed = max(1, int(attacker.get("level", 1)))
+        elif key == "super fang":
+            fixed = max(1, b[def_hp] // 2)
+        elif key == "psywave":
+            level = max(1, int(attacker.get("level", 1)))
+            fixed = max(1, int(level * random.uniform(0.5, 1.5)))
 
         weather = b.get("weather")
         if key == "thunder":
@@ -1304,60 +2576,112 @@ class BattleView(discord.ui.View):
             elif weather == "rain":
                 power = max(1, power // 2)
 
-        if not self_boost and random.uniform(0, 100) > self._hit_chance(acc, attacker_is_player):
-            return f"**{aname}** used **{move}**! It missed!\n", False
+        self_boost = (
+            category == "status"
+            and not ailment
+            and stat_changes
+            and all(delta >= 0 for _, delta in stat_changes)
+        )
+        if not self_boost and self._missed(acc, attacker_is_player, key, not attacker_is_player):
+            log = used + note + "It missed!\n"
+            log += self._break_lock(attacker_is_player, key)
+            if key in CRASH:
+                log += self._crash(attacker_is_player, move)
+            if key in ("explosion", "self destruct"):
+                b[atk_hp] = 0
+            return log, False
 
-        log = f"**{aname}** used **{move}**!\n"
-        if power > 0:
-            dtypes = TYPES.get(defender["name"], ["Normal"])
-            eff = type_effectiveness(mtype, dtypes)
-            if eff == 0:
-                return log + f"It doesn't affect **{dname}**...\n", False
-            status = b.get("player_status" if attacker_is_player else "opponent_status")
-            atk = get_attack_stat(attacker, category, self._stages_for(attacker_is_player), status)
-            defense = get_defense_stat(defender, category, self._stages_for(not attacker_is_player))
-            mult = eff * (1.5 if mtype in TYPES.get(attacker["name"], []) else 1.0)
-            if weather == "rain":
-                if mtype == "Water":
-                    mult *= 1.5
-                elif mtype == "Fire":
-                    mult *= 0.5
-            elif weather == "sun":
-                if mtype == "Fire":
-                    mult *= 1.5
-                elif mtype == "Water":
-                    mult *= 0.5
-            dmg = calc_damage(attacker.get("level", 1), power, atk, defense, mult)
-            b[hp_key] = max(0, b[hp_key] - dmg)
-            log += f"({dmg} damage)\n"
-            if eff > 1:
-                log += "It's super effective!\n"
-            elif eff < 1:
-                log += "It's not very effective...\n"
-            if b[hp_key] <= 0:
-                return log, True
+        log = used + note
+        self._sub_blocked = False
+        dead = False
+        dmg = 0
+        if key in MULTI_HIT:
+            lo, hi = MULTI_HIT[key]
+            times = roll_multi(lo, hi)
+            hits = 0
+            total = 0
+            for _ in range(times):
+                if b[def_hp] <= 0:
+                    break
+                piece, one, dead = self._raw_damage(
+                    attacker_is_player, power, category, mtype, key,
+                )
+                log += piece
+                if "doesn't affect" in piece or piece.startswith("But it failed"):
+                    break
+                if one <= 0 and not dead:
+                    break
+                hits += 1
+                total += one
+                if dead:
+                    break
+            if hits:
+                log += f"Hit {hits} times!\n"
+            dmg = total
+        elif fixed is not None or power > 0:
+            piece, dmg, dead = self._raw_damage(
+                attacker_is_player,
+                power,
+                category,
+                mtype,
+                key,
+                fixed=fixed,
+                false_swipe=(key == "false swipe"),
+                halve_def=key in ("explosion", "self destruct"),
+                crit_ok=fixed is None,
+            )
+            log += piece
 
-        if stat_changes:
-            apply_stats = category == "status" or (stat_chance > 0 and random.randint(1, 100) <= stat_chance)
-            if apply_stats:
-                on_self = all(delta >= 0 for _, delta in stat_changes)
-                log += self._change_stats(attacker_is_player if on_self else not attacker_is_player, stat_changes)
+        immune = "doesn't affect" in log or "But it failed" in log
+        if not immune or key in ("explosion", "self destruct", "hyper beam") or vol.get("lock_move"):
+            log += self._after_hit(attacker_is_player, key, 0 if immune else dmg, dead)
 
-        if ailment and (category == "status" or (ailment_chance > 0 and random.randint(1, 100) <= ailment_chance)):
-            log += self._inflict(not attacker_is_player, ailment, mtype)
-        return log, False
+        target_alive = b[def_hp] > 0
+        landed = (not immune) and (category == "status" or dmg > 0 or fixed is not None)
+        if category == "status" or (landed and not self._sub_blocked):
+            if stat_changes:
+                apply_stats = category == "status" or (
+                    stat_chance > 0 and random.randint(1, 100) <= stat_chance
+                )
+                if apply_stats and (category == "status" or target_alive or all(delta >= 0 for _, delta in stat_changes)):
+                    on_self = key != "swagger" and all(delta >= 0 for _, delta in stat_changes)
+                    self._drop_from = attacker_is_player
+                    who = attacker_is_player if on_self else (not attacker_is_player)
+                    if on_self or target_alive:
+                        log += self._change_stats(who, stat_changes)
+            if ailment and target_alive and not self._sub_blocked:
+                if category == "status" or (ailment_chance > 0 and random.randint(1, 100) <= ailment_chance):
+                    log += self._inflict(not attacker_is_player, ailment, mtype)
+        if key == "defense curl":
+            vol["curled"] = True
+        return log, b[def_hp] <= 0
 
     def _hit_chance(self, acc, attacker_is_player) -> float:
         atk_stages = self._stages_for(attacker_is_player)
         def_stages = self._stages_for(not attacker_is_player)
-        ratio = stage_mult(atk_stages.get("acc", 0)) / stage_mult(def_stages.get("eva", 0))
+        eva = def_stages.get("eva", 0)
+        if self._vol(not attacker_is_player).get("foresight"):
+            eva = 0
+        ratio = stage_mult(atk_stages.get("acc", 0)) / stage_mult(eva)
         return max(1, min(100, acc * ratio))
 
     def _change_stats(self, target_is_player, changes) -> str:
         stages = self._stages_for(target_is_player)
-        mon = self.battle["player_mon"] if target_is_player else self.battle["opponent_mon"]
+        mon = self._side_mon(target_is_player)
+        vol = self._vol(target_is_player)
+        drop_from = getattr(self, "_drop_from", None)
         lines = ""
         for stat, delta in changes:
+            blocked = (
+                delta < 0
+                and drop_from is not None
+                and drop_from is not target_is_player
+                and (vol.get("mist") or vol.get("substitute"))
+            )
+            if blocked:
+                why = "Mist" if vol.get("mist") else "The substitute"
+                lines += f"{why} protected **{mon['name']}**!\n"
+                continue
             cur = stages.get(stat, 0)
             label = STAT_LABEL.get(stat, stat)
             if (delta < 0 and cur <= -6) or (delta > 0 and cur >= 6):
@@ -1377,8 +2701,28 @@ class BattleView(discord.ui.View):
 
     def _inflict(self, target_is_player, ailment, move_type) -> str:
         b = self.battle
-        mon = b["player_mon"] if target_is_player else b["opponent_mon"]
+        mon = self._side_mon(target_is_player)
         dname = mon["name"]
+        vol = self._vol(target_is_player)
+        if vol.get("substitute"):
+            return "But it failed!\n"
+        if vol.get("safeguard") and ailment in MAJOR_STATUS | {"confusion", "infatuation", "unknown"}:
+            return f"**{dname}** is protected by Safeguard!\n"
+        if ailment == "trap":
+            if vol.get("partial"):
+                return f"**{dname}** is already trapped!\n"
+            vol["partial"] = random.randint(2, 5)
+            return f"**{dname}** was trapped!\n"
+        if ailment == "infatuation":
+            if vol.get("infatuated"):
+                return f"**{dname}** is already in love!\n"
+            vol["infatuated"] = True
+            return f"**{dname}** fell in love!\n"
+        if ailment == "unknown":
+            return self._inflict(target_is_player, random.choice(("paralysis", "burn", "freeze")), move_type)
+        if ailment == "no-type-immunity":
+            vol["foresight"] = True
+            return f"**{dname}** was identified!\n"
         if ailment == "leech-seed":
             key = "player_seeded" if target_is_player else "opponent_seeded"
             if b.get(key):
@@ -1393,7 +2737,7 @@ class BattleView(discord.ui.View):
             return f"**{dname}** became confused!\n"
         if ailment not in MAJOR_STATUS:
             return ""
-        if not can_status(ailment, move_type, TYPES.get(dname, [])):
+        if not can_status(ailment, move_type, self._types(target_is_player)):
             return f"It doesn't affect **{dname}**...\n"
         skey = "player_status" if target_is_player else "opponent_status"
         if b.get(skey):
@@ -1432,6 +2776,9 @@ class BattleView(discord.ui.View):
                 return text + f"**{name}** is frozen solid!\n", True, False
         elif status and status.get("name") == "paralysis" and random.random() < 0.25:
             return text + f"**{name}** is fully paralyzed!\n", True, False
+
+        if self._vol(is_player).get("infatuated") and random.random() < 0.5:
+            return text + f"**{name}** is immobilized by love!\n", True, False
 
         confusion = b.get(ckey) or 0
         if confusion:
@@ -1479,26 +2826,105 @@ class BattleView(discord.ui.View):
                 return text, True
         return text, False
 
-    async def _run_side(self, is_player, move):
-        log, skip, self_fainted = self._start_status(is_player)
-        if self_fainted:
-            extra, ended = await self._resolve_faint(is_player)
-            return log + extra, ended
-        if not skip:
-            hit, defender_fainted = self._apply_move(is_player, move)
-            log += hit
-            if defender_fainted:
-                extra, ended = await self._resolve_faint(not is_player)
-                return log + extra, ended
+    async def _finish_action(self, is_player, log, defender_dead):
         b = self.battle
+        if b.get("force_end"):
+            b["force_end"] = False
+            self.closing = discord.Embed(
+                title=random.choice(FLEE_LINES),
+                description=(log or "")[:4096],
+            )
+            return log, True
+        if b["player_hp"] <= 0 and b["opponent_hp"] <= 0 and self._out(True) and self._out(False):
+            self._mark_draw()
+            return log + "It's a draw!", True
+        if b[self._hp_key(not is_player)] <= 0:
+            extra, ended = await self._resolve_faint(not is_player)
+            log += extra
+            if ended:
+                return log, True
+        if b[self._hp_key(is_player)] <= 0:
+            extra, ended = await self._resolve_faint(is_player)
+            log += extra
+            if ended:
+                return log, True
+        log, ended = await self._flush_pending(log)
+        if ended:
+            return log, True
         if b["player_hp"] <= 0 or b["opponent_hp"] <= 0:
             return log, False
         chip, self_fainted = self._chip(is_player)
         log += chip
         if self_fainted:
             extra, ended = await self._resolve_faint(is_player)
-            return log + extra, ended
+            log += extra
+            if ended:
+                return log, True
+            log, ended = await self._flush_pending(log)
+            return log, ended
         return log, False
+
+    async def _run_side(self, is_player, move):
+        b = self.battle
+        vol = self._vol(is_player)
+        mon = self._side_mon(is_player)
+        name = mon["name"]
+        b["player_acted" if is_player else "opponent_acted"] = True
+        vol["destiny"] = False
+        self._striking = None
+
+        if vol.get("flinch"):
+            vol["flinch"] = False
+            log, skip, self_fainted = self._start_status(is_player)
+            if self_fainted:
+                extra, ended = await self._resolve_faint(is_player)
+                return log + extra, ended
+            if not skip:
+                log += f"**{name}** flinched and couldn't move!\n"
+            return await self._finish_action(is_player, log, False)
+
+        if vol.get("recharge"):
+            vol["recharge"] = False
+            log, skip, self_fainted = self._start_status(is_player)
+            if self_fainted:
+                extra, ended = await self._resolve_faint(is_player)
+                return log + extra, ended
+            if not skip:
+                log += f"**{name}** must recharge!\n"
+            return await self._finish_action(is_player, log, False)
+
+        if vol.get("bide_turns"):
+            text, _dead = self._bide_continue(is_player)
+            return await self._finish_action(is_player, text, b[self._hp_key(not is_player)] <= 0)
+
+        if vol.get("charge"):
+            move = pretty_move(vol["charge"])
+            self._striking = is_player
+        elif vol.get("lock_turns") and vol.get("lock_move"):
+            move = vol["lock_move"]
+        elif vol.get("encore_turns") and vol.get("encore_move"):
+            move = vol["encore_move"]
+
+        log, skip, self_fainted = self._start_status(is_player)
+        if self_fainted:
+            extra, ended = await self._resolve_faint(is_player)
+            return log + extra, ended
+
+        if skip and (move or "").lower() == "sleep talk":
+            options = [picked for picked in get_moves(mon) if picked.lower() != "sleep talk"]
+            if options:
+                move = random.choice(options)
+            skip = False
+        if skip and (move or "").lower() != "snore":
+            return await self._finish_action(is_player, log, False)
+
+        if vol.get("disable_turns") and (move or "").lower() == (vol.get("disabled") or "").lower():
+            move = "Struggle"
+
+        hit, _dead = self._apply_move(is_player, move)
+        log += hit
+        self._striking = None
+        return await self._finish_action(is_player, log, b[self._hp_key(not is_player)] <= 0)
 
     async def _sand_hit(self, is_player: bool) -> str:
         b = self.battle
@@ -1506,7 +2932,7 @@ class BattleView(discord.ui.View):
         hp_key = "player_hp" if is_player else "opponent_hp"
         if b[hp_key] <= 0:
             return ""
-        types = set(TYPES.get(mon["name"], ["Normal"]))
+        types = set(self._types(is_player))
         if types & {"Rock", "Ground", "Steel"}:
             return ""
         dmg = max(1, max_hp(mon) // 16)
@@ -1519,6 +2945,7 @@ class BattleView(discord.ui.View):
         if not kind:
             return "", False
         log = ""
+        dead_sides = []
         if kind == "sand":
             for is_player in (True, False):
                 hit = await self._sand_hit(is_player)
@@ -1527,10 +2954,20 @@ class BattleView(discord.ui.View):
                 log += hit
                 hp = b["player_hp"] if is_player else b["opponent_hp"]
                 if hp <= 0:
-                    extra, ended = await self._resolve_faint(is_player)
-                    log += extra
-                    if ended:
-                        return log, True
+                    dead_sides.append(is_player)
+        if dead_sides and self._out(True) and self._out(False):
+            self._mark_draw()
+            return log + "It's a draw!", True
+        for is_player in dead_sides:
+            if b[self._hp_key(is_player)] > 0:
+                continue
+            extra, ended = await self._resolve_faint(is_player)
+            log += extra
+            if ended:
+                return log, True
+            log, ended = await self._flush_pending(log)
+            if ended:
+                return log, True
         b["weather_turns"] = int(b.get("weather_turns") or 0) - 1
         if b["weather_turns"] <= 0:
             log += WEATHER_CARDS[kind]["stop"] + "\n"
@@ -1552,6 +2989,8 @@ class BattleView(discord.ui.View):
         self.battle["player_last" if is_player else "opponent_last"] = key
 
     def _hits_foe(self, key, category, power, stat_changes, ailment) -> bool:
+        if key in HITS_FOE:
+            return True
         if key in PHAZING_MOVES:
             return True
         if key in PROTECT_MOVES or key in WEATHER_BY_MOVE or key == "haze":
@@ -1574,9 +3013,11 @@ class BattleView(discord.ui.View):
     def _force_switch(self, target_is_player: bool) -> str:
         b = self.battle
         flag = "player_protect" if target_is_player else "opponent_protect"
-        mon = b["player_mon"] if target_is_player else b["opponent_mon"]
-        if b.get(flag):
-            return f"**{mon['name']}** protected itself!\n"
+        mon = self._side_mon(target_is_player)
+        if b.get(flag) or self._cant_switch(target_is_player):
+            if b.get(flag):
+                return f"**{mon['name']}** protected itself!\n"
+            return "But it failed!\n"
         user_id = b["player_id"] if target_is_player else b.get("opponent_id")
         if not user_id:
             return "But it failed!\n"
@@ -1585,7 +3026,8 @@ class BattleView(discord.ui.View):
         if not nxt:
             return "But it failed!\n"
         old = self._bring_in(target_is_player, nxt)
-        return f"**{old}** was blown away!\nGo, **{nxt['name']}**!\n"
+        note = b.pop("entry_note", "") or ""
+        return f"**{old}** was blown away!\nGo, **{nxt['name']}**!\n{note}"
 
     def _turn_order(self, player_move: str, foe_move: str):
         b = self.battle
@@ -1605,6 +3047,11 @@ class BattleView(discord.ui.View):
         b = self.battle
         b["player_protect"] = False
         b["opponent_protect"] = False
+        for is_player in (True, False):
+            vol = self._vol(is_player)
+            vol["taken_dmg"] = 0
+            vol["taken_cat"] = ""
+            b["player_acted" if is_player else "opponent_acted"] = False
         start = {True: id(b["player_mon"]), False: id(b["opponent_mon"])}
         log = ""
         for is_player, move in self._turn_order(player_move, foe_move):
@@ -1618,10 +3065,16 @@ class BattleView(discord.ui.View):
             log += piece
             if ended:
                 return log, True
+        if self._out(True) or self._out(False):
+            return log, False
         if b["player_hp"] <= 0 or b["opponent_hp"] <= 0:
             return log, False
         wlog, ended = await self._tick_weather()
-        return log + wlog, ended
+        log += wlog
+        if ended or b["player_hp"] <= 0 or b["opponent_hp"] <= 0:
+            return log, ended
+        rlog, ended = await self._after_round()
+        return log + rlog, ended
 
     def _faster_player(self) -> bool:
         b = self.battle
@@ -1644,7 +3097,7 @@ class BattleView(discord.ui.View):
             return
 
         if not b.get("opponent_id"):
-            foe_moves = get_moves(b["opponent_mon"]) or ["Tackle"]
+            foe_moves = self._choosable_moves(False, b["opponent_mon"]) or ["Tackle"]
             log, ended = await self._resolve_pair(move, random.choice(foe_moves))
             if ended:
                 self._persist()
@@ -1679,66 +3132,73 @@ class BattleView(discord.ui.View):
     async def _switch(self, user_id, fainted_mon, side: str):
         if not user_id:
             return None
-        self._save_hp(user_id, fainted_mon, 0)
+        is_player = side == "player"
+        self.battle[self._hp_key(is_player)] = 0
         user = storage.data.get("users", {}).get(str(user_id), {})
         nxt = get_next_healthy_team_mon(user, exclude_id=fainted_mon.get("id"))
         if not nxt:
+            self._save_hp(user_id, fainted_mon, 0)
             return None
-        hp = current_or_full(nxt)
-        if side == "player":
-            self.battle["player_mon"] = nxt
-            self.battle["player_hp"] = hp
-            self.battle["player_stages"] = blank_stages()
-            self.battle["player_status"] = None
-            self.battle["player_confusion"] = 0
-            self.battle["player_seeded"] = False
-            self.battle["player_protect"] = False
-            self.battle["player_last"] = ""
-        else:
-            self.battle["opponent_mon"] = nxt
-            self.battle["opponent_hp"] = hp
-            self.battle["opponent_stages"] = blank_stages()
-            self.battle["opponent_status"] = None
-            self.battle["opponent_confusion"] = 0
-            self.battle["opponent_seeded"] = False
-            self.battle["opponent_protect"] = False
-            self.battle["opponent_last"] = ""
+        self._bring_in(is_player, nxt)
         self.current_turn = user_id
-        return nxt
+        return self._side_mon(is_player)
+
+    def _mark_draw(self):
+        embed = discord.Embed(title="Draw!", color=0x888888)
+        embed.set_footer(text="Both sides went down.")
+        self.closing = embed
 
     async def _resolve_faint(self, defender_is_player: bool):
         b = self.battle
+        vol = self._vol(defender_is_player)
+        other = not defender_is_player
+        bond = ""
+        if vol.get("destiny") and b[self._hp_key(other)] > 0:
+            vol["destiny"] = False
+            b[self._hp_key(other)] = 0
+            bond = (
+                f"**{self._side_mon(defender_is_player)['name']}** took "
+                f"**{self._side_mon(other)['name']}** down with it!\n"
+            )
+            queue = b.setdefault("faint_queue", [])
+            if other not in queue:
+                queue.append(other)
+        if self._out(True) and self._out(False):
+            self._mark_draw()
+            return bond + "It's a draw!", True
         if defender_is_player:
             fainted_mon = b["player_mon"]
             fainted_name = fainted_mon["name"]
             nxt = await self._switch(b["player_id"], fainted_mon, "player")
             if nxt:
-                return f"**{fainted_name}** fainted! Switched to **{nxt['name']}**!\n", False
+                note = b.pop("entry_note", "") or ""
+                return bond + f"**{fainted_name}** fainted! Switched to **{nxt['name']}**!\n{note}", False
             if b.get("opponent_id"):
                 reward = await self.give_rewards(
                     b["opponent_id"], b["opponent_mon"], fainted_mon, foe_id=b["player_id"]
                 )
-                text = f"**{fainted_name}** fainted! **{b['opponent_name']}** wins!"
+                text = bond + f"**{fainted_name}** fainted! **{b['opponent_name']}** wins!"
                 if reward:
                     text += f"\n{reward}"
                 self._mark_result(False)
                 return text, True
             self._mark_result(False)
-            return f"**{fainted_name}** fainted! You lose.", True
+            return bond + f"**{fainted_name}** fainted! You lose.", True
 
         fainted_mon = b["opponent_mon"]
         fainted_name = fainted_mon["name"]
         if b.get("opponent_id"):
             nxt = await self._switch(b["opponent_id"], fainted_mon, "opponent")
             if nxt:
-                return f"**{fainted_name}** fainted! Switched to **{nxt['name']}**!\n", False
+                note = b.pop("entry_note", "") or ""
+                return bond + f"**{fainted_name}** fainted! Switched to **{nxt['name']}**!\n{note}", False
         reward = await self.give_rewards(
             b["player_id"], b["player_mon"], fainted_mon, foe_id=b.get("opponent_id")
         )
         if b.get("opponent_id"):
-            text = f"**{fainted_name}** fainted! **{b.get('player_name') or 'Challenger'}** wins!"
+            text = bond + f"**{fainted_name}** fainted! **{b.get('player_name') or 'Challenger'}** wins!"
         else:
-            text = f"**{fainted_name}** fainted! You win!"
+            text = bond + f"**{fainted_name}** fainted! You win!"
         if reward:
             text += f"\n{reward}"
         self._mark_result(True)
@@ -1904,6 +3364,14 @@ class Battle(commands.Cog):
         }
 
     async def start_battle(self, channel, player_id, player_mon, opp_mon, opp_name, player_name="You", opponent_id=None):
+        if ensure_spread(player_mon):
+            storage.save()
+        if ensure_spread(opp_mon):
+            storage.save()
+        max_hp(player_mon)
+        max_hp(opp_mon)
+        player_mon = copy.deepcopy(player_mon)
+        opp_mon = copy.deepcopy(opp_mon)
         battle = {
             "player_id": player_id,
             "player_name": player_name,
@@ -1930,6 +3398,14 @@ class Battle(commands.Cog):
             "opponent_last": "",
             "player_move": None,
             "opponent_move": None,
+            "player_vol": blank_volatile(),
+            "opponent_vol": blank_volatile(),
+            "player_acted": False,
+            "opponent_acted": False,
+            "force_end": False,
+            "pending_faint": None,
+            "faint_queue": [],
+            "entry_note": "",
         }
         view = BattleView(battle)
         player_first = speed_stat(player_mon) >= speed_stat(opp_mon)
