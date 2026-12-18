@@ -8,6 +8,7 @@ Pokelarp battle cog.
   !moves <pokemon>       swap which 4 moves are equipped
   !hp <pokemon>
   !fainted
+  !seen <pokemon>        how many times that species has spawned
 """
 
 import math
@@ -698,6 +699,7 @@ MOVES = {
     "wrap": ("physical", 15, "Normal", 90, (), "trap", 100, 0),
     "zap cannon": ("special", 120, "Electric", 50, (), "paralysis", 100, 0),
 }
+
 def calc_damage(level: int, power: int, atk: int, defense: int, mult: float = 1.0) -> int:
     if power <= 0:
         return 0
@@ -822,6 +824,21 @@ WEATHER_BY_MOVE = {
     "sunny day": "sun",
     "sandstorm": "sand",
 }
+
+# Protect is +4 so it lands before the hit it is supposed to block.
+PRIORITY = {
+    "protect": 4,
+    "detect": 4,
+    "extreme speed": 2,
+    "quick attack": 1,
+    "mach punch": 1,
+}
+PROTECT_MOVES = {"protect", "detect"}
+PHAZING_MOVES = {"roar", "whirlwind"}
+
+
+def move_priority(move: str) -> int:
+    return PRIORITY.get((move or "").lower(), 0)
 
 
 def find_real_mon(user, mon):
@@ -1127,6 +1144,8 @@ class BattleView(discord.ui.View):
             b["player_status"] = None
             b["player_confusion"] = 0
             b["player_seeded"] = False
+            b["player_protect"] = False
+            b["player_last"] = ""
         else:
             old = b["opponent_mon"]
             self._save_hp(b.get("opponent_id"), old, b["opponent_hp"])
@@ -1136,6 +1155,8 @@ class BattleView(discord.ui.View):
             b["opponent_status"] = None
             b["opponent_confusion"] = 0
             b["opponent_seeded"] = False
+            b["opponent_protect"] = False
+            b["opponent_last"] = ""
         return old["name"]
 
     async def swap_pick_callback(self, interaction: discord.Interaction):
@@ -1153,6 +1174,8 @@ class BattleView(discord.ui.View):
             await interaction.response.send_message("That Pokémon isn't available.", ephemeral=True)
             return
         b = self.battle
+        b["player_move"] = None
+        b["opponent_move"] = None
         is_player = interaction.user.id == b["player_id"]
         choice = choices[idx]
         old_name = self._bring_in(is_player, choice)
@@ -1212,6 +1235,7 @@ class BattleView(discord.ui.View):
             if key == "rest":
                 b[atk_hp] = mx
                 self._set_major(attacker_is_player, "sleep")
+                self._note_last(attacker_is_player, key)
                 return f"**{aname}** used **{move}** and fell asleep!\n", False
             frac = 2
             if key.replace(" ", "-") in ("synthesis", "moonlight", "morning-sun"):
@@ -1221,6 +1245,7 @@ class BattleView(discord.ui.View):
                     frac = 4
             gained = min(mx - b[atk_hp], max(1, int(mx / frac)))
             b[atk_hp] += max(0, gained)
+            self._note_last(attacker_is_player, key)
             return f"**{aname}** used **{move}**! (+{max(0, gained)} HP)\n", False
 
         if key in WEATHER_BY_MOVE:
@@ -1229,12 +1254,34 @@ class BattleView(discord.ui.View):
             line = card["again"] if b.get("weather") == kind else card["cast"]
             b["weather"] = kind
             b["weather_turns"] = 5
+            self._note_last(attacker_is_player, key)
             return f"**{aname}** used **{move}**!\n{line}\n", False
 
         if key == "haze":
             b["player_stages"] = blank_stages()
             b["opponent_stages"] = blank_stages()
+            self._note_last(attacker_is_player, key)
             return f"**{aname}** used **Haze**! Stat changes were wiped!\n", False
+
+        if key in PROTECT_MOVES:
+            last_key = "player_last" if attacker_is_player else "opponent_last"
+            flag = "player_protect" if attacker_is_player else "opponent_protect"
+            failed = b.get(last_key) in PROTECT_MOVES
+            b[last_key] = key
+            if failed:
+                return f"**{aname}** used **{move}**! But it failed!\n", False
+            b[flag] = True
+            return f"**{aname}** used **{move}**!\n**{aname}** protected itself!\n", False
+
+        if key in PHAZING_MOVES:
+            self._note_last(attacker_is_player, key)
+            return f"**{aname}** used **{move}**!\n" + self._force_switch(not attacker_is_player), False
+
+        if self._protected(attacker_is_player, key, category, power, stat_changes, ailment):
+            self._note_last(attacker_is_player, key)
+            return f"**{aname}** used **{move}**!\n**{dname}** protected itself!\n", False
+
+        self._note_last(attacker_is_player, key)
 
         self_boost = (
             category == "status"
@@ -1501,6 +1548,93 @@ class BattleView(discord.ui.View):
             return "", False
         return await self._tick_weather()
 
+    def _note_last(self, is_player: bool, key: str):
+        self.battle["player_last" if is_player else "opponent_last"] = key
+
+    def _hits_foe(self, key, category, power, stat_changes, ailment) -> bool:
+        if key in PHAZING_MOVES:
+            return True
+        if key in PROTECT_MOVES or key in WEATHER_BY_MOVE or key == "haze":
+            return False
+        if key == "rest" or key.replace(" ", "-") in HEAL_HALF:
+            return False
+        if category == "status" and not ailment:
+            if not stat_changes:
+                return False
+            if all(delta >= 0 for _, delta in stat_changes):
+                return False
+        return power > 0 or bool(ailment) or bool(stat_changes)
+
+    def _protected(self, attacker_is_player, key, category, power, stat_changes, ailment) -> bool:
+        flag = "opponent_protect" if attacker_is_player else "player_protect"
+        if not self.battle.get(flag):
+            return False
+        return self._hits_foe(key, category, power, stat_changes, ailment)
+
+    def _force_switch(self, target_is_player: bool) -> str:
+        b = self.battle
+        flag = "player_protect" if target_is_player else "opponent_protect"
+        mon = b["player_mon"] if target_is_player else b["opponent_mon"]
+        if b.get(flag):
+            return f"**{mon['name']}** protected itself!\n"
+        user_id = b["player_id"] if target_is_player else b.get("opponent_id")
+        if not user_id:
+            return "But it failed!\n"
+        user = storage.data.get("users", {}).get(str(user_id), {})
+        nxt = get_next_healthy_team_mon(user, exclude_id=mon.get("id"))
+        if not nxt:
+            return "But it failed!\n"
+        old = self._bring_in(target_is_player, nxt)
+        return f"**{old}** was blown away!\nGo, **{nxt['name']}**!\n"
+
+    def _turn_order(self, player_move: str, foe_move: str):
+        b = self.battle
+        p_key = (
+            move_priority(player_move),
+            speed_stat(b["player_mon"], b["player_stages"], b.get("player_status")),
+        )
+        o_key = (
+            move_priority(foe_move),
+            speed_stat(b["opponent_mon"], b["opponent_stages"], b.get("opponent_status")),
+        )
+        if p_key >= o_key:
+            return [(True, player_move), (False, foe_move)]
+        return [(False, foe_move), (True, player_move)]
+
+    async def _resolve_pair(self, player_move: str, foe_move: str):
+        b = self.battle
+        b["player_protect"] = False
+        b["opponent_protect"] = False
+        start = {True: id(b["player_mon"]), False: id(b["opponent_mon"])}
+        log = ""
+        for is_player, move in self._turn_order(player_move, foe_move):
+            mon = b["player_mon"] if is_player else b["opponent_mon"]
+            if id(mon) != start[is_player]:
+                continue
+            hp = b["player_hp"] if is_player else b["opponent_hp"]
+            if hp <= 0:
+                continue
+            piece, ended = await self._run_side(is_player, move)
+            log += piece
+            if ended:
+                return log, True
+        if b["player_hp"] <= 0 or b["opponent_hp"] <= 0:
+            return log, False
+        wlog, ended = await self._tick_weather()
+        return log + wlog, ended
+
+    def _faster_player(self) -> bool:
+        b = self.battle
+        p = speed_stat(b["player_mon"], b["player_stages"], b.get("player_status"))
+        o = speed_stat(b["opponent_mon"], b["opponent_stages"], b.get("opponent_status"))
+        return p >= o
+
+    async def _show(self, interaction, log: str):
+        self._persist()
+        self.make_buttons()
+        text = ((log or "") + self._turn_line())[:2000]
+        await interaction.response.edit_message(content=text, embeds=self.make_embeds(), view=self)
+
     async def do_turn(self, interaction: discord.Interaction, move: str, side: str):
         b = self.battle
         is_player = side == "p"
@@ -1509,45 +1643,38 @@ class BattleView(discord.ui.View):
             await interaction.response.send_message("That Pokémon is fainted!", ephemeral=True)
             return
 
-        log, ended = await self._run_side(is_player, move)
-        if ended:
-            self._persist()
-            await interaction.response.edit_message(**self._end_kwargs(log))
-            self.stop()
-            return
-        wlog, ended = await self._finish_round()
-        log += wlog
-        if ended:
-            self._persist()
-            await interaction.response.edit_message(**self._end_kwargs(log))
-            self.stop()
-            return
-        if not b.get("opponent_id") and is_player and b["opponent_hp"] > 0 and b["player_hp"] > 0:
-            blog, ended = await self._run_side(False, random.choice(get_moves(b["opponent_mon"])))
-            log += blog
+        if not b.get("opponent_id"):
+            foe_moves = get_moves(b["opponent_mon"]) or ["Tackle"]
+            log, ended = await self._resolve_pair(move, random.choice(foe_moves))
             if ended:
                 self._persist()
                 await interaction.response.edit_message(**self._end_kwargs(log))
                 self.stop()
                 return
-            wlog, ended = await self._finish_round()
-            log += wlog
-            if ended:
-                self._persist()
-                await interaction.response.edit_message(**self._end_kwargs(log))
-                self.stop()
-                return
-        elif b.get("opponent_id"):
-            self.current_turn = b["opponent_id"] if is_player else b["player_id"]
+            self.current_turn = b["player_id"]
+            await self._show(interaction, log)
+            return
 
-        self._persist()
-        self.make_buttons()
-        embeds = self.make_embeds()
-        if self.current_turn == b["player_id"]:
-            turn_msg = f"**{b.get('player_name') or 'Challenger'}'s turn** — hit a move"
-        else:
-            turn_msg = f"**{b['opponent_name']}'s turn** — hit a move"
-        await interaction.response.edit_message(content=log + turn_msg, embeds=embeds, view=self)
+        b["player_move" if is_player else "opponent_move"] = move
+        other = b.get("opponent_move") if is_player else b.get("player_move")
+        if not other:
+            self.current_turn = b["opponent_id"] if is_player else b["player_id"]
+            who = b.get("player_name") if is_player else b.get("opponent_name")
+            await self._show(interaction, f"**{who}** locked in a move.\n")
+            return
+
+        player_move = b.get("player_move") or "Tackle"
+        foe_move = b.get("opponent_move") or "Tackle"
+        b["player_move"] = None
+        b["opponent_move"] = None
+        log, ended = await self._resolve_pair(player_move, foe_move)
+        if ended:
+            self._persist()
+            await interaction.response.edit_message(**self._end_kwargs(log))
+            self.stop()
+            return
+        self.current_turn = b["player_id"] if self._faster_player() else b["opponent_id"]
+        await self._show(interaction, log)
 
     async def _switch(self, user_id, fainted_mon, side: str):
         if not user_id:
@@ -1565,6 +1692,8 @@ class BattleView(discord.ui.View):
             self.battle["player_status"] = None
             self.battle["player_confusion"] = 0
             self.battle["player_seeded"] = False
+            self.battle["player_protect"] = False
+            self.battle["player_last"] = ""
         else:
             self.battle["opponent_mon"] = nxt
             self.battle["opponent_hp"] = hp
@@ -1572,6 +1701,8 @@ class BattleView(discord.ui.View):
             self.battle["opponent_status"] = None
             self.battle["opponent_confusion"] = 0
             self.battle["opponent_seeded"] = False
+            self.battle["opponent_protect"] = False
+            self.battle["opponent_last"] = ""
         self.current_turn = user_id
         return nxt
 
@@ -1793,20 +1924,15 @@ class Battle(commands.Cog):
             "weather": None,
             "weather_turns": 0,
             "round_phase": 0,
+            "player_protect": False,
+            "opponent_protect": False,
+            "player_last": "",
+            "opponent_last": "",
+            "player_move": None,
+            "opponent_move": None,
         }
         view = BattleView(battle)
         player_first = speed_stat(player_mon) >= speed_stat(opp_mon)
-        opening = ""
-        if not opponent_id and not player_first:
-            opening, fainted = view._apply_move(False, random.choice(get_moves(opp_mon)))
-            view.battle["round_phase"] = 1
-            if fainted:
-                extra, ended = await view._resolve_faint(defender_is_player=True)
-                opening += extra
-                if ended:
-                    view._persist()
-                    await channel.send(**view._end_kwargs(opening))
-                    return
         if opponent_id and not player_first:
             view.current_turn = opponent_id
         else:
@@ -1819,7 +1945,7 @@ class Battle(commands.Cog):
             turn_msg = f"**{opp_name}'s turn** — hit a move"
         label = "Team battle" if opponent_id else "Bot grind"
         msg = await channel.send(
-            f"{opening}**{label}**\n{turn_msg}",
+            f"**{label}**\n{turn_msg}",
             embeds=embeds,
             view=view,
         )
@@ -2004,6 +2130,32 @@ class Battle(commands.Cog):
             + "\n".join(lines)
         )
         await ctx.send(embed=embed)
+
+    @commands.command()
+    async def seen(self, ctx, *, name: str = None):
+        stats = storage.data.get("spawn_stats") or {}
+        if not name:
+            if not stats:
+                await ctx.send("Nothing has spawned yet.")
+                return
+            top = sorted(stats.items(), key=lambda kv: (-kv[1], kv[0].lower()))[:10]
+            lines = [f"**{mon}** — {count}" for mon, count in top]
+            total = sum(stats.values())
+            embed = discord.Embed(title="Most seen", description="\n".join(lines), color=0xFF69B4)
+            embed.set_footer(text=f"{total} spawns tracked")
+            await ctx.send(embed=embed)
+            return
+        canon = next((mon for mon in POKEMON if mon.lower() == name.lower()), None)
+        if not canon:
+            await ctx.send("That's not a Pokémon.")
+            return
+        count = 0
+        for key, amount in stats.items():
+            if str(key).lower() == canon.lower():
+                count = amount
+                break
+        word = "time" if count == 1 else "times"
+        await ctx.send(f"**{canon}** has spawned **{count}** {word}.")
 
     @commands.command()
     async def fainted(self, ctx):
