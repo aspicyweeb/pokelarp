@@ -9,7 +9,7 @@ from discord.ext import commands
 import cogs as storage
 from cogs import POKEMON
 
-GEN12_GROUPS = {"red-blue", "yellow", "gold-silver", "crystal"}
+GEN12_GROUPS = {"red-blue", "yellow", "gold-silver", "crystal", "ruby-sapphire", "emerald"}
 
 
 def is_admin(ctx):
@@ -18,7 +18,10 @@ def is_admin(ctx):
 
 
 async def fetch_levelup_moves(session, name: str) -> list[str]:
-    slug = name.lower().replace("♀", "-f").replace("♂", "-m").replace(".", "").replace("'", "").replace(" ", "-")
+    if name.lower() == "deoxys":
+        slug = "deoxys-normal"
+    else:
+        slug = name.lower().replace("♀", "-f").replace("♂", "-m").replace(".", "").replace("'", "").replace(" ", "-")
     url = f"https://pokeapi.co/api/v2/pokemon/{slug}"
     try:
         async with session.get(url, timeout=aiohttp.ClientTimeout(total=15)) as resp:
