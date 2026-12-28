@@ -57,6 +57,11 @@ LEGENDARIES = GEN1_LEGENDARIES + (
     "Kyogre", "Groudon", "Rayquaza", "Jirachi", "Deoxys",
 )
 
+VALID_ITEMS = {
+    "ball", "greatball", "lure", "typelure", "candy",
+    "stone", "charm", "masterball", "potion",
+}
+
 
 def is_admin(ctx):
     perms = getattr(ctx.author, "guild_permissions", None)
@@ -745,7 +750,10 @@ async def give(ctx, amount: int = None, item: str = None):
         return
     user = storage.ensure_user(ctx.author.id)
     if item:
-        item = item.lower()
+        item = item.lower().strip()
+        if item not in VALID_ITEMS:
+            await ctx.send(f"Unknown item. Valid items: {', '.join(sorted(VALID_ITEMS))}")
+            return
         user.setdefault("inventory", {})[item] = user["inventory"].get(item, 0) + amount
         storage.save()
         await ctx.send(f"Gave yourself **{amount} {item}**.")
@@ -753,6 +761,52 @@ async def give(ctx, amount: int = None, item: str = None):
         user["coins"] = user.get("coins", 0) + amount
         storage.save()
         await ctx.send(f"Gave yourself **{amount}** coins. Balance: **{user['coins']}**.")
+
+
+@bot.command()
+async def cleanjoke(ctx):
+    """Remove only the non-item keys (friend mentions, etc.)."""
+    if not is_admin(ctx):
+        await ctx.send("Admins only.")
+        return
+    user = storage.ensure_user(ctx.author.id)
+    inv = user.get("inventory", {})
+    removed = []
+    for key in list(inv.keys()):
+        if key not in VALID_ITEMS:
+            removed.append(f"{key} ×{inv.pop(key)}")
+    storage.save()
+    if removed:
+        await ctx.send("Removed:\n" + "\n".join(removed))
+    else:
+        await ctx.send("No joke items found.")
+
+
+@bot.command()
+async def setitem(ctx, amount: int, item: str = None):
+    """Set an item or coins to an exact amount. `!setitem 50 ball` or `!setitem 1200` for coins."""
+    if not is_admin(ctx):
+        await ctx.send("Admins only.")
+        return
+    if amount < 0:
+        await ctx.send("Amount can't be negative.")
+        return
+    user = storage.ensure_user(ctx.author.id)
+    if item:
+        item = item.lower().strip()
+        if item not in VALID_ITEMS:
+            await ctx.send(f"Unknown item. Valid: {', '.join(sorted(VALID_ITEMS))}")
+            return
+        if amount == 0:
+            user.get("inventory", {}).pop(item, None)
+        else:
+            user.setdefault("inventory", {})[item] = amount
+        storage.save()
+        await ctx.send(f"Set **{item}** to **{amount}**.")
+    else:
+        user["coins"] = amount
+        storage.save()
+        await ctx.send(f"Set coins to **{amount}**.")
 
 
 @bot.command()
