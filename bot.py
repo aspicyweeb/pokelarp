@@ -784,7 +784,7 @@ async def cleanjoke(ctx):
 
 @bot.command()
 async def setitem(ctx, amount: int, item: str = None):
-    """Set an item or coins to an exact amount. `!setitem 50 ball` or `!setitem 1200` for coins."""
+    """Set coins or an item. `!setitem 500` or `!setitem 500 coins` or `!setitem 10 ball`."""
     if not is_admin(ctx):
         await ctx.send("Admins only.")
         return
@@ -792,21 +792,23 @@ async def setitem(ctx, amount: int, item: str = None):
         await ctx.send("Amount can't be negative.")
         return
     user = storage.ensure_user(ctx.author.id)
-    if item:
-        item = item.lower().strip()
-        if item not in VALID_ITEMS:
-            await ctx.send(f"Unknown item. Valid: {', '.join(sorted(VALID_ITEMS))}")
-            return
-        if amount == 0:
-            user.get("inventory", {}).pop(item, None)
-        else:
-            user.setdefault("inventory", {})[item] = amount
-        storage.save()
-        await ctx.send(f"Set **{item}** to **{amount}**.")
-    else:
+
+    if item is None or item.lower().strip() in ("coins", "coin", "money"):
         user["coins"] = amount
         storage.save()
         await ctx.send(f"Set coins to **{amount}**.")
+        return
+
+    item = item.lower().strip()
+    if item not in VALID_ITEMS:
+        await ctx.send(f"Unknown item. Valid: coins, {', '.join(sorted(VALID_ITEMS))}")
+        return
+    if amount == 0:
+        user.get("inventory", {}).pop(item, None)
+    else:
+        user.setdefault("inventory", {})[item] = amount
+    storage.save()
+    await ctx.send(f"Set **{item}** to **{amount}**.")
 
 
 @bot.command()
