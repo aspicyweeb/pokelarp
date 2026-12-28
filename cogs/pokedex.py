@@ -39,7 +39,7 @@ def register_seen(user):
                 raw_dex = int(mon.get("dex"))
             except (TypeError, ValueError):
                 raw_dex = None
-            if raw_dex and 1 <= raw_dex <= 251:
+            if raw_dex and 1 <= raw_dex <= 386:
                 number = raw_dex
                 name = next((n for n, i in NAME_TO_DEX.items() if i == number), None)
         if not number:
@@ -64,7 +64,7 @@ def register_seen(user):
             number = int(raw)
         except (TypeError, ValueError):
             continue
-        if 1 <= number <= 251:
+        if 1 <= number <= 386:
             found.add(number)
     return found, wrote_dex_field or list(user.get("dex") or []) != before
 
@@ -153,15 +153,17 @@ class Pokedex(commands.Cog):
     @commands.command(name="pokedex", aliases=["dex"])
     async def pokedex_cmd(self, ctx, *, gen: str = None):
         if not gen:
-            await ctx.send("Usage: `!dex gen 1` or `!dex gen 2`")
+            await ctx.send("Usage: `!dex gen 1`, `!dex gen 2`, or `!dex gen 3`")
             return
         gen = gen.lower().replace(" ", "")
         if gen in ("gen1", "1", "kanto"):
             await self.render_dex(ctx, 1, 151, "1")
         elif gen in ("gen2", "2", "johto"):
             await self.render_dex(ctx, 152, 251, "2")
+        elif gen in ("gen3", "3", "hoenn"):
+            await self.render_dex(ctx, 252, 386, "3")
         else:
-            await ctx.send("Usage: `!dex gen 1` or `!dex gen 2`")
+            await ctx.send("Usage: `!dex gen 1`, `!dex gen 2`, or `!dex gen 3`")
 
 
 async def setup(bot):
