@@ -614,6 +614,59 @@ async def daily(ctx):
 
 
 @bot.command()
+async def heal(ctx):
+    user = storage.ensure_user(ctx.author.id)
+    pokemon = user.get("pokemon") or []
+    if not pokemon:
+        await ctx.send("You don't have any Pokémon to heal.")
+        return
+
+    wait = storage.cooldown_remaining(user.get("last_heal"), 24)
+    if wait is not None:
+        await ctx.send(f"The Pokémon Center is busy. Come back in {storage.format_wait(wait)}.")
+        return
+
+    nurse = "https://archives.bulbagarden.net/media/upload/9/90/Nurse_Joy_anime.png"
+    chansey = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/113.png"
+
+    embed = discord.Embed(
+        title="Pokémon Center",
+        description="Welcome! Please hand over your Pokémon.\nNurse Joy is taking care of them...",
+        color=0xFF69B4,
+    )
+    embed.set_thumbnail(url=nurse)
+    embed.set_image(url=chansey)
+    msg = await ctx.send(embed=embed)
+
+    await asyncio.sleep(2)
+
+    healed = 0
+    for mon in pokemon:
+        if not isinstance(mon, dict):
+            continue
+        mon["current_hp"] = None
+        mon.pop("status", None)
+        mon.pop("ailment", None)
+        healed += 1
+
+    user["last_heal"] = datetime.now(timezone.utc).isoformat()
+    storage.save()
+
+    done = discord.Embed(
+        title="Pokémon Center",
+        description=(
+            f"Thank you for waiting!\n"
+            f"**{healed}** Pokémon are fully healed and ready to go.\n"
+            f"We hope to see you again!"
+        ),
+        color=0xFF69B4,
+    )
+    done.set_thumbnail(url=nurse)
+    done.set_footer(text=f"{ctx.author.display_name}'s Pokémon are all better ♡")
+    await msg.edit(embed=done)
+
+
+@bot.command()
 async def legendary(ctx):
     if not is_admin(ctx):
         await ctx.send("Admins only.")
