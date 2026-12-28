@@ -1,4 +1,4 @@
-"""Pokelarp — a Gen 1 + Gen 2 Discord catch bot.
+"""Pokelarp — a Gen 1 + Gen 2 + Gen 3 Discord catch bot.
 
     DISCORD_TOKEN=... DATA_PATH=/data/pokelarp_data.json python bot.py
 
@@ -45,6 +45,8 @@ _LATE_HINT = timedelta(minutes=15)
 LEGENDARIES = (
     "Mew", "Mewtwo", "Articuno", "Zapdos", "Moltres",
     "Raikou", "Entei", "Suicune", "Lugia", "Ho-Oh", "Celebi",
+    "Regirock", "Regice", "Registeel", "Latias", "Latios",
+    "Kyogre", "Groudon", "Rayquaza", "Jirachi", "Deoxys",
 )
 
 
@@ -165,7 +167,12 @@ async def announce_spawn(channel, spawn):
     embed = discord.Embed(title=title, description=description, color=color)
     embed.set_image(url=spawn["sprite"])
     dex = spawn.get("dex", 1)
-    gen = "Gen 2" if dex >= 152 else "Gen 1"
+    if dex >= 252:
+        gen = "Gen 3"
+    elif dex >= 152:
+        gen = "Gen 2"
+    else:
+        gen = "Gen 1"
     footer = f"Pokelarp • {gen}"
     if shiny:
         footer += " • SHINY"
@@ -569,9 +576,16 @@ async def evolve(ctx, *, name: str):
         await ctx.send(f"Already used evolve. Try again in {storage.format_wait(wait)}.")
         return
     old = apply_evolution(user, target, EVO_MAP[target["name"]])
+    extra = ""
+    if old == "Nincada":
+        shedinja = new_mon("Shedinja", storage.NAME_TO_DEX["Shedinja"], target.get("shiny", False), level=target.get("level", 1))
+        user.setdefault("pokemon", []).append(shedinja)
+        note_dex(user, shedinja["dex"])
+        storage.remember_species_level(user, "Shedinja", shedinja["level"])
+        extra = " A **Shedinja** also appeared!"
     user["last_evolve"] = datetime.now(timezone.utc).isoformat()
     storage.save()
-    await ctx.send(f"**{old}** evolved into **{target['name']}**!")
+    await ctx.send(f"**{old}** evolved into **{target['name']}**!{extra}")
 
 
 @bot.command()
@@ -696,6 +710,36 @@ async def checkdaily(ctx, member: discord.Member = None):
         f"Last evolve: `{user.get('last_evolve', 'never')}`\n"
         f"Coins: {user.get('coins', 0)}"
     )
+
+
+@bot.command(name="deoxys")
+async def deoxys_form(ctx, form: str = None):
+    if not form:
+        await ctx.send("Usage: `!deoxys normal|attack|defense|speed`")
+        return
+    user = storage.ensure_user(ctx.author.id)
+    mon = storage.find_owned(user, "deoxys")
+    if not mon:
+        await ctx.send("You don't have a Deoxys.")
+        return
+    form = form.lower()
+    forms = {
+        "normal": (50, 150, 50, 150, 50, 150),
+        "attack": (50, 180, 20, 180, 20, 150),
+        "defense": (50, 70, 160, 70, 160, 90),
+        "speed": (50, 95, 90, 95, 90, 180),
+    }
+    if form not in forms:
+        await ctx.send("Invalid form. Use `normal`, `attack`, `defense`, or `speed`.")
+        return
+    stats = forms[form]
+    mon["stats"] = {
+        "hp": stats[0], "atk": stats[1], "def": stats[2],
+        "spa": stats[3], "spd": stats[4], "spe": stats[5],
+    }
+    mon["form"] = form
+    storage.save()
+    await ctx.send(f"Deoxys changed to **{form.title()}** form.")
 
 
 if __name__ == "__main__":
