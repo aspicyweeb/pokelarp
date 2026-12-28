@@ -150,8 +150,10 @@ class Misc(commands.Cog):
             start, end, label = 1, 151, "Gen 1"
         elif gen in ("2", "gen2", "johto"):
             start, end, label = 152, 251, "Gen 2"
+        elif gen in ("3", "gen3", "hoenn"):
+            start, end, label = 252, 386, "Gen 3"
         else:
-            start, end, label = 1, 251, "All"
+            start, end, label = 1, 386, "All"
 
         missing = [POKEMON[i - 1] for i in range(start, end + 1) if i not in caught]
         await self._paginate_missing(ctx, f"{ctx.author.display_name}'s Missing {label}", missing)
@@ -195,6 +197,26 @@ class Misc(commands.Cog):
 
         missing = [POKEMON[i - 1] for i in range(152, 252) if i not in caught]
         await self._paginate_missing(ctx, f"{ctx.author.display_name}'s Missing Gen 2", missing)
+
+    @commands.command(name="missing3")
+    async def missing3(self, ctx):
+        user = storage.data.get("users", {}).get(str(ctx.author.id))
+        caught = set()
+        if user:
+            for raw in user.get("dex", []):
+                try:
+                    caught.add(int(raw))
+                except (TypeError, ValueError):
+                    continue
+            for mon in user.get("pokemon", []):
+                if mon.get("dex"):
+                    try:
+                        caught.add(int(mon["dex"]))
+                    except (TypeError, ValueError):
+                        pass
+
+        missing = [POKEMON[i - 1] for i in range(252, 387) if i not in caught]
+        await self._paginate_missing(ctx, f"{ctx.author.display_name}'s Missing Gen 3", missing)
 
     @commands.command(name="donate")
     async def donate(self, ctx, member: discord.Member = None, amount: int = None):
