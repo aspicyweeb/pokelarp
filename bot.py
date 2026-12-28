@@ -42,8 +42,16 @@ _booted = False
 _legendary_started = False
 _LATE_HINT = timedelta(minutes=15)
 
-LEGENDARIES = (
+# Chance a normal spawn is a Gen 1 legendary (still needs a Master Ball).
+GEN1_LEGENDARY_CHANCE = 0.12
+# Chance the weekly legendary is a Gen 1 one.
+WEEKLY_GEN1_BIAS = 0.70
+
+GEN1_LEGENDARIES = (
     "Mew", "Mewtwo", "Articuno", "Zapdos", "Moltres",
+)
+
+LEGENDARIES = GEN1_LEGENDARIES + (
     "Raikou", "Entei", "Suicune", "Lugia", "Ho-Oh", "Celebi",
     "Regirock", "Regice", "Registeel", "Latias", "Latios",
     "Kyogre", "Groudon", "Rayquaza", "Jirachi", "Deoxys",
@@ -66,6 +74,9 @@ def _weighted_name(names):
 
 
 def roll_spawn():
+    if random.random() < GEN1_LEGENDARY_CHANCE:
+        name = random.choice(GEN1_LEGENDARIES)
+        return name, storage.NAME_TO_DEX[name]
     names = [name for name in storage.POKEMON if name not in LEGENDARIES]
     name = _weighted_name(names)
     return name, storage.NAME_TO_DEX[name]
@@ -86,6 +97,18 @@ def roll_typed_spawn(element):
     return name, storage.NAME_TO_DEX[name]
 
 
+def _make_spawn(name, dex, shiny):
+    return {
+        "name": name,
+        "dex": dex,
+        "shiny": shiny,
+        "sprite": storage.get_sprite(dex, shiny),
+        "caught": False,
+        "spawned_at": datetime.now(timezone.utc).isoformat(),
+        "legendary": name in GEN1_LEGENDARIES,
+    }
+
+
 async def force_spawn(channel, element=None):
     channel_id = channel.id
     if channel_id not in storage.spawn_channel_map():
@@ -103,14 +126,7 @@ async def force_spawn(channel, element=None):
         name, dex = roll_spawn()
     now = datetime.now(timezone.utc)
     shiny = random.random() < SHINY_CHANCE
-    spawn = {
-        "name": name,
-        "dex": dex,
-        "shiny": shiny,
-        "sprite": storage.get_sprite(dex, shiny),
-        "caught": False,
-        "spawned_at": now.isoformat(),
-    }
+    spawn = _make_spawn(name, dex, shiny)
     rates = storage.spawn_channel_map()[channel_id]
     lo = max(1, int(rates["min"]))
     hi = max(lo, int(rates["max"]))
@@ -240,14 +256,7 @@ async def tick_channel(channel_id, rates, now):
 
     name, dex = roll_spawn()
     shiny = random.random() < SHINY_CHANCE
-    spawn = {
-        "name": name,
-        "dex": dex,
-        "shiny": shiny,
-        "sprite": storage.get_sprite(dex, shiny),
-        "caught": False,
-        "spawned_at": now.isoformat(),
-    }
+    spawn = _make_spawn(name, dex, shiny)
     lo = max(1, int(rates["min"]))
     hi = max(lo, int(rates["max"]))
     delay = random.randint(lo, hi)
@@ -276,7 +285,10 @@ async def spawn_loop():
 
 def create_legendary_spawn(test=False):
     now = datetime.now(timezone.utc)
-    name = random.choice(LEGENDARIES)
+    if random.random() < WEEKLY_GEN1_BIAS:
+        name = random.choice(GEN1_LEGENDARIES)
+    else:
+        name = random.choice(LEGENDARIES)
     dex = storage.NAME_TO_DEX[name]
     return {
         "name": name,
@@ -649,14 +661,7 @@ async def spawn(ctx):
     name, dex = roll_spawn()
     now = datetime.now(timezone.utc)
     shiny = random.random() < SHINY_CHANCE
-    made = {
-        "name": name,
-        "dex": dex,
-        "shiny": shiny,
-        "sprite": storage.get_sprite(dex, shiny),
-        "caught": False,
-        "spawned_at": now.isoformat(),
-    }
+    made = _make_spawn(name, dex, shiny)
     rates = storage.spawn_channel_map().get(ctx.channel.id)
     if rates:
         lo = max(1, int(rates["min"]))
