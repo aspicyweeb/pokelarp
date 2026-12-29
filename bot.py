@@ -43,9 +43,9 @@ _legendary_started = False
 _LATE_HINT = timedelta(minutes=15)
 
 # Chance a normal spawn is a Gen 1 legendary (still needs a Master Ball).
-GEN1_LEGENDARY_CHANCE = 0.12
+GEN1_LEGENDARY_CHANCE = 0.01
 # Chance the weekly legendary is a Gen 1 one.
-WEEKLY_GEN1_BIAS = 0.70
+WEEKLY_GEN1_BIAS = 0.25
 
 GEN1_LEGENDARIES = (
     "Mew", "Mewtwo", "Articuno", "Zapdos", "Moltres",
