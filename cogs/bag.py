@@ -7,6 +7,13 @@ from cogs import TYPES, find_owned, get_sprite, mon_level
 LEFT_EMOJI = "<a:leftarrow:1545234692834332702>"
 RIGHT_EMOJI = "<a:rightarrow:1545234670063591505>"
 
+LEGENDARIES = {
+    "Mew", "Mewtwo", "Articuno", "Zapdos", "Moltres",
+    "Raikou", "Entei", "Suicune", "Lugia", "Ho-Oh", "Celebi",
+    "Regirock", "Regice", "Registeel", "Latias", "Latios",
+    "Kyogre", "Groudon", "Rayquaza", "Jirachi", "Deoxys",
+}
+
 
 class Bag(commands.Cog):
     def __init__(self, bot):
@@ -132,6 +139,15 @@ class Bag(commands.Cog):
             await self._paginate(ctx, title, lines or ["No shinies yet!"])
             return
 
+        elif filter.lower() == "legendary":
+            groups = self._group(user, pokemon)
+            order = [k for k in groups if k[0] in LEGENDARIES]
+            order = sorted(order, key=lambda k: groups[k]["count"], reverse=True)
+            lines = [self._format(key, groups[key]) for key in order]
+            title = f"{ctx.author.display_name}'s Legendaries"
+            await self._paginate(ctx, title, lines or ["No legendaries yet!"])
+            return
+
         elif filter.lower() in ["items", "shop", "inv", "inventory"]:
             inventory = user.get("inventory", {})
             title = f"{ctx.author.display_name}'s Items"
@@ -148,7 +164,7 @@ class Bag(commands.Cog):
             type_names = {t.lower() for types in TYPES.values() for t in types}
             if filter.lower() not in type_names:
                 await ctx.send(
-                    "Usage: `!bag` · `!bag shinies` · `!bag items` · `!bag fire`\n"
+                    "Usage: `!bag` · `!bag shinies` · `!bag legendary` · `!bag items` · `!bag fire`\n"
                     "`!bag sort level` · `!bag sort amount` · `!bag sort type`"
                 )
                 return
